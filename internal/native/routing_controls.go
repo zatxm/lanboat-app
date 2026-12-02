@@ -220,7 +220,7 @@ func (v *nativeView) routingControlPage() {
 		return
 	}
 	readOnly := f.ID == "default"
-	toolbar := v.box("", true, 10, false, v.dataLabel(f.Name, "section-title"), v.spacer())
+	toolbar := v.box("", true, 10, false, v.dataLabel(f.Name, "section-title wrap"))
 	if readOnly {
 		v.pack(toolbar, v.button("复制后编辑", "secondary icon-copy", true, false, func() {
 			ids := map[string]bool{}
@@ -240,7 +240,7 @@ func (v *nativeView) routingControlPage() {
 	}
 	v.pack(v.body, toolbar)
 	if readOnly {
-		v.pack(v.body, v.label("默认配置为只读，请先复制后修改", "help"))
+		v.pack(v.body, v.label("默认配置为只读，请先复制后修改", "help wrap"))
 	}
 	entries, _ := routing.Entries(f.Content)
 	search := v.searchBox("routingSearch", "搜索规则", func() {
@@ -327,16 +327,22 @@ func (v *nativeView) routingControlPage() {
 			lines[r.Line-1], lines[other.Line-1] = lines[other.Line-1], lines[r.Line-1]
 			u.saveRoutingContent(strings.Join(lines, "\n"))
 		}
-		row := v.box(class, true, 8, false, v.label(strconv.Itoa(i+1), "help"), v.box("", false, 5, true, v.dataLabel(r.Value, "node-name node-title"), v.dataLabel(func() string {
+		row := v.box(class, true, 8, false, v.label(strconv.Itoa(i+1), "help"), v.box("", false, 5, true, v.dataLabel(r.Value, "node-name node-title wrap"), v.dataLabel(func() string {
 			if entry.Disabled {
 				return r.Type + " · " + v.translate("已停用")
 			}
 			return r.Type
 		}(), "help")), v.dataLabel(u.policyLabel(r.Action), "strategy"), toggle,
-			v.button("编辑", "link icon-only icon-edit", true, readOnly, func() { u.editRoutingRule(&entry) }), v.button("上移", "link icon-only icon-up", true, readOnly || i == 0, func() { move(-1) }), v.button("下移", "link icon-only icon-down", true, readOnly || i == len(entries)-1, func() { move(1) }), v.button("删除", "link icon-only icon-delete", true, readOnly, func() {
-				u.confirm = &deletion{kind: "file-rule", name: r.Value, run: func() { u.modifyRoutingLine(r.Line, "") }}
-				u.notify()
-			}))
+			v.button("编辑", "link icon-only icon-edit", true, readOnly, func() { u.editRoutingRule(&entry) }))
+		remove := func() {
+			u.confirm = &deletion{kind: "file-rule", name: r.Value, run: func() { u.modifyRoutingLine(r.Line, "") }}
+			u.notify()
+		}
+		if v.mobile {
+			v.pack(row, v.ruleMenu(readOnly, i == 0, i == len(entries)-1, move, remove))
+		} else {
+			v.pack(row, v.button("上移", "link icon-only icon-up", true, readOnly || i == 0, func() { move(-1) }), v.button("下移", "link icon-only icon-down", true, readOnly || i == len(entries)-1, func() { move(1) }), v.button("删除", "link icon-only icon-delete", true, readOnly, remove))
+		}
 		v.pack(list, row)
 	}
 	if len(entries) == 0 {
@@ -386,7 +392,7 @@ func (v *nativeView) routingTestPage() {
 	v.pack(v.body, v.box("panel", false, 12, false,
 		field("matchHost", "域名", "example.com"),
 		field("matchIP", "IP地址（可选）", "1.1.1.1"),
-		v.formRow("", v.label("需要测试IP规则时，请填写目标IP，域名可不填", "help")),
+		v.formRow("", v.label("需要测试IP规则时，请填写目标IP，域名可不填", "help wrap")),
 		field("matchPort", "目标端口", "443"),
 		v.formRow("网络协议", network),
 		field("matchAgent", "User-Agent（可选）", ""),
@@ -411,6 +417,22 @@ func (v *nativeView) policyChoice(current string, apply func(string)) *widget {
 	choice := v.selectWidget(current, v.ui.policyOptions(), false, apply)
 	v.inputs["policy"] = choice
 	return choice
+}
+
+// ruleMenu collects a rule's reorder and delete actions on narrow screens.
+func (v *nativeView) ruleMenu(readOnly, first, last bool, move func(int), remove func()) *widget {
+	more := v.moreButton(func() []menuEntry {
+		var entries []menuEntry
+		if !first {
+			entries = append(entries, menuEntry{"上移", func() { move(-1) }})
+		}
+		if !last {
+			entries = append(entries, menuEntry{"下移", func() { move(1) }})
+		}
+		return append(entries, menuEntry{"删除", remove})
+	})
+	v.controls[len(v.controls)-1].disabled = readOnly
+	return more
 }
 
 func (v *nativeView) policySelect(current string, apply func(string)) *widget {

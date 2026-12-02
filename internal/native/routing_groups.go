@@ -181,7 +181,7 @@ func (v *nativeView) routingGroupsPage() {
 			info = u.policyText(g.Members[0])
 		}
 		row := v.box("node-row", true, 8, false,
-			v.box("", false, 5, true, v.dataLabel(g.Name, "node-name node-title"), v.dataLabel(info, "help")),
+			v.box("", false, 5, true, v.dataLabel(g.Name, "node-name node-title wrap"), v.dataLabel(info, "help wrap")),
 			v.button("编辑", "link icon-only icon-edit", true, false, func() { u.editRoutingGroup(&g) }),
 			v.button("删除", "link icon-only icon-delete", true, false, func() {
 				u.confirm = &deletion{kind: "routing-group", id: g.ID, name: g.Name}

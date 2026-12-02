@@ -1,6 +1,7 @@
 package native
 
 import (
+	"github.com/zatxm/fego/v26/ui"
 	"github.com/zatxm/lanboat-app/internal/appmeta"
 	"github.com/zatxm/lanboat-app/internal/routing"
 	"github.com/zatxm/lanboat-app/internal/traffic"
@@ -56,6 +57,14 @@ func (u *UI) closePopup() {
 		u.notify()
 	}
 }
+
+// memoryTooltip names the metric shown in the About dialog.
+var memoryTooltip = func() string {
+	if runtime.GOOS == "android" {
+		return "应用实际占用内存（PSS），与系统设置中的应用内存一致"
+	}
+	return "所有进程RSS合计"
+}()
 
 // Wrap even paths without spaces, preserving all original characters.
 func wrapDialogText(text string, columns int) string {
@@ -131,18 +140,21 @@ func (v *nativeView) syncPopup() {
 			v.doc.CloseDialog()
 		} else {
 			p := u.popup
-			box := v.box("dialog-surface", false, 14, false)
-			v.popupRoot = box
-			box.event = func(event, value string) { u.closePopup() }
+			v.buildingPopup = true
+			defer func() { v.buildingPopup = false }()
 			title := "分享"
 			if p.kind != "share" {
 				title = p.title
 			}
+			var header *widget
 			if p.kind == "message" {
-				v.pack(box, v.label(title, "dialog-title"))
+				header = v.label(title, "dialog-title")
 			} else {
-				v.pack(box, v.box("", true, 12, false, v.label(title, "dialog-title"), v.spacer(), v.button("关闭", "link icon-only icon-close", false, false, u.closePopup)))
+				header = v.box("", true, 12, false, v.label(title, "dialog-title"), v.spacer(), v.button("关闭", "link icon-only icon-close", false, false, u.closePopup))
 			}
+			box := v.box("", false, 14, false)
+			v.popupRoot = v.dialogPanel(header, box)
+			v.popupRoot.event = func(event, value string) { u.closePopup() }
 			width, height := 600, 580
 			if p.kind == "message" {
 				lines := strings.Split(wrapDialogText(v.translate(p.link), 50), "\n")
@@ -186,26 +198,25 @@ func (v *nativeView) syncPopup() {
 						v.button("更新", "primary icon-external", false, false, func() { u.openExternal(p.link) })))
 			} else if p.kind == "about" {
 				u.status.Memory = u.backend.MemoryUsage()
-				width, height = 560, 400
-				row := func(label string, values ...*widget) {
-					key := v.box("about-key", true, 0, false, v.spacer(), v.label(label, "field-label"))
-					v.pack(box, v.box("", true, 16, false, append([]*widget{key}, values...)...))
+				width, height = 480, 0
+				keyWidth := float32(110)
+				if v.mobile {
+					keyWidth = 92
 				}
-				row("名称", v.dataLabel(appmeta.Name, "node-name"))
-				v.updateCheck = v.button("检查更新", "link icon-refresh", false, false, func() { u.checkForUpdate(p) })
-				row("版本号", v.dataLabel(appmeta.Version, "node-name"), v.updateCheck)
-				row("Golang版本", v.dataLabel(runtime.Version(), "node-name"))
-				row(toolkitName+"版本", v.dataLabel(toolkitVersion(), "node-name"))
-				memory := v.dataLabel(formatBytes(u.status.Memory.RSS), "node-name")
+				row := func(label string, values ...*widget) {
+					key := v.label(label, "field-label")
+					key.pointer.Width(keyWidth)
+					v.pack(box, v.box("", true, 10, false, append([]*widget{key}, values...)...))
+				}
+				row("名称", v.dataLabel(appmeta.Name, "node-name wrap"))
+				v.updateCheck = v.button("检查更新", "link icon-only compact-icon icon-refresh", false, false, func() { u.checkForUpdate(p) })
+				row("版本号", v.dataLabel(appmeta.Version, "node-name"), v.updateCheck, v.spacer())
+				row("Golang版本", v.dataLabel(runtime.Version(), "node-name wrap"))
+				row(toolkitName+"版本", v.dataLabel(toolkitVersion(), "node-name wrap"))
+				memory := v.dataLabel(formatBytes(u.status.Memory.RSS), "node-name wrap")
 				memory.update = func() { memory.setText(formatBytes(u.status.Memory.RSS)) }
-				memory.setTooltip("所有进程RSS合计")
+				memory.setTooltip(memoryTooltip)
 				row("内存", memory)
-				folder := v.button(displayDataDir(u.state.DataDir), "link icon-folder flush-left", false, false, func() { u.openExternal(u.state.DataDir) })
-				folder.raw = true
-				folder.localize()
-				folder.setTooltip(u.state.DataDir)
-				row("文件目录", folder)
-				v.pack(box, v.spacer())
 			} else if p.kind == "routing-group" {
 				width, height = 560, 0
 				v.routingGroupFields(box)
@@ -239,8 +250,8 @@ func (v *nativeView) syncPopup() {
 			} else if p.kind == "dns-report" {
 				width, height = 700, 620
 				content := v.create("scroll", props{expand: true})
-				v.pack(content, v.box("", false, 0, false, v.dataLabel(u.field("dns.report").Text(), "node-name")))
-				v.pack(box, content, v.box("", true, 8, false, v.spacer(), v.button("网页检测", "link icon-globe", false, false, func() { u.openExternal("https://browserleaks.com/dns") })))
+				v.pack(content, v.box("", false, 0, false, v.dataLabel(u.field("dns.report").Text(), "node-name wrap")))
+				v.pack(box, content, v.box("", true, 8, false, v.spacer(), v.button("网页检测", "link icon-browser", false, false, func() { u.openExternal(dnsLeakURL) })))
 			} else if p.kind == "dns-rule" {
 				width, height = 520, 450
 				targets := []option{{"direct", "直连DNS"}, {"proxy", "代理DNS"}, {"reject", "拒绝"}}
@@ -276,11 +287,27 @@ func (v *nativeView) syncPopup() {
 				v.pack(box, v.box("", true, 8, false, v.label("链接地址", "field-label"), v.spacer(), copied),
 					v.box("", true, 8, false, link, copyLink))
 			}
-			openNativeDialog(box, width, height)
+			openNativeDialog(v.popupRoot, width, height)
 		}
 	}
 	if v.popupError != nil {
 		v.popupError.setText(u.err)
 		v.popupError.setVisible(u.err != "")
 	}
+}
+
+// dialogPanel lays out a popup as a Fego dialog, a title row above a body, so
+// Fego fits its text to narrow screens and scrolls a body that is too tall.
+func (v *nativeView) dialogPanel(header, body *widget) *widget {
+	panel := v.create("box", props{classes: "dialog-surface"})
+	panel.pointer = ui.Dialog("", ui.Box()).Children(header.pointer, body.pointer)
+	panel.content = panel.pointer
+	header.parent, body.parent = panel, panel
+	panel.style()
+	// Fego's dialog fitting subtracts the panel's right padding once for the
+	// panel and again for its children, so the children carry it instead.
+	panel.pointer.Padding(18, 0, 18, 18)
+	header.pointer.Padding(0, 18, 0, 0)
+	body.pointer.Padding(0, 18, 0, 0)
+	return panel
 }

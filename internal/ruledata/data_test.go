@@ -5,10 +5,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -60,7 +62,7 @@ func TestFetchChecksReleaseChecksum(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sum := sha256.Sum256(initial)
+	sum := sha256.Sum256([]byte(initial))
 	good := true
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -71,7 +73,7 @@ func TestFetchChecksReleaseChecksum(t *testing.T) {
 				fmt.Fprintf(w, "%064d  %s\n", 0, bundleName)
 			}
 		case "/" + bundleName:
-			_, _ = w.Write(initial)
+			_, _ = io.WriteString(w, initial)
 		default:
 			http.NotFound(w, r)
 		}
@@ -123,7 +125,7 @@ func TestCompactInactivePreservesOnBadArchive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	next, err := Unpack(root, bytes.NewReader(initial))
+	next, err := Unpack(root, strings.NewReader(initial))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,19 +2,21 @@ package resident
 
 import (
 	"bufio"
-	"fmt"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 
 	"golang.org/x/sys/unix"
 )
 
-// ReleaseExecutablePages discards clean executable mappings after initialization.
-// The kernel faults pages back in as the process needs them.
+// ReleaseExecutablePages discards clean mappings of this program's image after
+// initialization. The image is the executable on desktops and the shared
+// library inside the APK on Android. The kernel faults pages back in as the
+// process needs them.
 func ReleaseExecutablePages() {
-	var stat unix.Stat_t
-	if unix.Stat("/proc/self/exe", &stat) != nil {
+	device, inode, ok := imageFile()
+	if !ok {
 		return
 	}
 	maps, err := os.Open("/proc/self/smaps")
@@ -22,8 +24,6 @@ func ReleaseExecutablePages() {
 		return
 	}
 	defer maps.Close()
-	device := fmt.Sprintf("%02x:%02x", unix.Major(uint64(stat.Dev)), unix.Minor(uint64(stat.Dev)))
-	inode := strconv.FormatUint(stat.Ino, 10)
 	scanner := bufio.NewScanner(maps)
 	var start, end uintptr
 	for scanner.Scan() {
@@ -45,6 +45,38 @@ func ReleaseExecutablePages() {
 			start, end = executablePageRange(line, device, inode)
 		}
 	}
+}
+
+// imageFile identifies the file mapped at this function's code, so a library
+// loaded by another program (Android's app_process) is found as well.
+func imageFile() (device, inode string, ok bool) {
+	maps, err := os.Open("/proc/self/maps")
+	if err != nil {
+		return "", "", false
+	}
+	defer maps.Close()
+	pc := uint64(reflect.ValueOf(imageFile).Pointer())
+	scanner := bufio.NewScanner(maps)
+	for scanner.Scan() {
+		if device, inode, ok = mappingFileAt(scanner.Text(), pc); ok {
+			return device, inode, true
+		}
+	}
+	return "", "", false
+}
+
+func mappingFileAt(line string, pc uint64) (string, string, bool) {
+	fields := strings.Fields(line)
+	if len(fields) < 5 || fields[4] == "0" {
+		return "", "", false
+	}
+	first, last, _ := strings.Cut(fields[0], "-")
+	start, err1 := strconv.ParseUint(first, 16, 64)
+	end, err2 := strconv.ParseUint(last, 16, 64)
+	if err1 != nil || err2 != nil || pc < start || pc >= end {
+		return "", "", false
+	}
+	return fields[3], fields[4], true
 }
 
 func executablePageRange(line, device, inode string) (uintptr, uintptr) {

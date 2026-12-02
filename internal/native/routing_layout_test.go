@@ -134,8 +134,16 @@ func TestNativeWindowRoutingLayout(t *testing.T) {
 			t.Fatalf("region %s should display %s", code, want)
 		}
 	}
-	if labelBox.X <= find("自定义规则").pointer.Bounds().X || !hasClass(find("新增规则配置").classes, "icon-only") || !hasClass(find("设置").classes, "icon-only") {
+	create := find("创建")
+	more := moreIn(v, "创建")
+	createBox, bodyBox := create.pointer.Bounds(), v.body.pointer.Bounds()
+	if labelBox.X != bodyBox.X || createBox.Y <= labelBox.Y+labelBox.H || !hasClass(create.classes, "icon-only") ||
+		!hasClass(find("设置").classes, "icon-only") || more == nil || strings.Join(more.menuLabels(), ",") != "测试规则,自定义规则,策略组" {
 		t.Fatal("routing toolbar action order or icon styling")
+	}
+	defaultMenu := moreIn(v, "default.conf")
+	if find("查看") == nil || defaultMenu == nil || strings.Join(defaultMenu.menuLabels(), ",") != "分流控制,复制,导出" {
+		t.Fatal("default rules must offer view and a dropdown without deletion")
 	}
 	rx, _, rw, _ := find("default.conf").bounds()
 	sx, _, sw, _ = find("default.conf").parent.bounds()
@@ -185,7 +193,7 @@ func TestNativeWindowRoutingLayout(t *testing.T) {
 	if u.editor != "" || u.page != "config" || !strings.Contains(u.state.Config.Files[1].Content, "fixture.invalid") {
 		t.Fatal("rule editor did not save and return to the list")
 	}
-	find("新增规则配置").click()
+	find("创建").click()
 	pumpUI()
 	if u.editor != "config-import" || v.title.text != "新增规则配置" || !v.back.visible || u.field("importMethod").Text() != "manual" {
 		t.Fatal("dedicated rule import page missing")
@@ -257,7 +265,7 @@ func TestNativeWindowRoutingLayout(t *testing.T) {
 	if u.editor != "" || len(u.state.Config.Files) != 3 {
 		t.Fatal("preview could not be saved")
 	}
-	find("测试规则").click()
+	moreIn(v, "创建").choose(t, "测试规则")
 	pumpUI()
 	ip := v.inputs["matchIP"]
 	var ipHint *widget
@@ -278,7 +286,7 @@ func TestNativeWindowRoutingLayout(t *testing.T) {
 	}
 	u.back()
 	pumpUI()
-	find("自定义规则").click()
+	moreIn(v, "创建").choose(t, "自定义规则")
 	pumpUI()
 	if v.routing != nil {
 		t.Fatal("custom rules still contain route mode")

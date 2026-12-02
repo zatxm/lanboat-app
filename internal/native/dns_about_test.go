@@ -131,6 +131,8 @@ func TestNativeWindowDNSAndAbout(t *testing.T) {
 	v.inputs["dns.bootstrap"].edit("udp://9.9.9.9")
 	button("还原默认").click()
 	pump()
+	button("确认").click()
+	pump()
 	if u.field("dns.bootstrap").Text() != "system" || u.field("dns.proxy").Text() != "auto" || u.notice != "" || v.inputs["dns.bootstrap"] != nil {
 		t.Fatal("restore DNS defaults", u.field("dns.bootstrap").Text(), u.notice)
 	}
@@ -226,16 +228,16 @@ func TestNativeWindowDNSAndAbout(t *testing.T) {
 		t.Fatal("About must be a popup")
 	}
 	update := button("检查更新")
-	if !update.enabled {
-		t.Fatal("update check is unavailable")
+	if !update.enabled || !hasClass(update.classes, "icon-only") {
+		t.Fatal("update check must be an available icon button")
 	}
 	versions := map[string]bool{runtime.Version(): false, toolkitVersion(): false, appmeta.Name: false, appmeta.Version: false}
 	for _, w := range v.widgets {
 		if _, ok := versions[w.text]; ok {
 			versions[w.text] = true
 		}
-		if strings.Contains(w.text, "项目目录") {
-			t.Fatal("project path remains")
+		if strings.Contains(w.text, "项目目录") || w.text == "文件目录" || w.text == u.state.DataDir {
+			t.Fatal("About must not show project or data directories")
 		}
 	}
 	for value, found := range versions {
@@ -243,21 +245,7 @@ func TestNativeWindowDNSAndAbout(t *testing.T) {
 			t.Fatal("missing About value", value)
 		}
 	}
-	button(displayDataDir(u.state.DataDir)).click()
-	wait()
-	deadline := time.Now().Add(time.Second)
 	var opened string
-	for time.Now().Before(deadline) {
-		b, _ := os.ReadFile(capture)
-		opened = string(b)
-		if strings.Contains(opened, u.state.DataDir) {
-			break
-		}
-		time.Sleep(time.Millisecond)
-	}
-	if !strings.Contains(opened, u.state.DataDir+"\n") {
-		t.Fatal("file-manager opener", opened)
-	}
 	about := u.popup
 	committed := time.Date(2026, 11, 23, 2, 43, 2, 0, time.UTC)
 	release := desktop.AppRelease{Tag: "v26.1123.104302", CommitTime: committed, Page: "https://github.com/zatxm/lanboat-app/releases/tag/v26.1123.104302"}
@@ -274,7 +262,7 @@ func TestNativeWindowDNSAndAbout(t *testing.T) {
 	}
 	button("更新").click()
 	wait()
-	deadline = time.Now().Add(time.Second)
+	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
 		b, _ := os.ReadFile(capture)
 		opened = string(b)
@@ -290,10 +278,6 @@ func TestNativeWindowDNSAndAbout(t *testing.T) {
 	pump()
 	if u.popup != about {
 		t.Fatal("leaving the update dialog should return to About")
-	}
-	home, _ := os.UserHomeDir()
-	if displayDataDir(filepath.Join(home, ".lanboat")) != "~/.lanboat" {
-		t.Fatal("data directory abbreviation")
 	}
 	u.closePopup()
 	pump()

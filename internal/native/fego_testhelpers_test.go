@@ -49,3 +49,47 @@ func (w *widget) edit(s string) {
 	w.dispatch("change", s)
 }
 func (w *widget) hasFocus() bool { return w.view.tester != nil && w.view.tester.Editing }
+
+// menuLabels lists a dropdown's current entries.
+func (w *widget) menuLabels() []string {
+	var labels []string
+	for _, e := range w.menu() {
+		labels = append(labels, e.label)
+	}
+	return labels
+}
+
+// choose runs a dropdown entry as a click on it would.
+func (w *widget) choose(t *testing.T, label string) {
+	t.Helper()
+	if w.menu == nil {
+		t.Fatalf("%q has no dropdown", w.text)
+	}
+	for _, e := range w.menu() {
+		if e.label == label {
+			w.runMenu(e.action)
+			return
+		}
+	}
+	t.Fatalf("dropdown lacks %q: %v", label, w.menuLabels())
+}
+
+// moreIn finds the “更多” dropdown inside the row or box labelled text.
+func moreIn(v *nativeView, text string) *widget {
+	for _, w := range v.widgets {
+		if w.menu == nil {
+			continue
+		}
+		for _, c := range v.widgets {
+			if c.parent == w.parent && c != w && c.text == text {
+				return w
+			}
+		}
+		for p := w.parent; p != nil; p = p.parent {
+			if p.text == text {
+				return w
+			}
+		}
+	}
+	return nil
+}

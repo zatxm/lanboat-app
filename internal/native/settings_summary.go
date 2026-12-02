@@ -3,7 +3,7 @@ package native
 import "github.com/zatxm/fego/v26/ui"
 
 func (v *nativeView) settingText(value func() string) *widget {
-	w := v.dataLabel(value(), "node-name")
+	w := v.dataLabel(value(), "node-name wrap")
 	w.update = func() { w.setText(value()) }
 	return w
 }
@@ -11,14 +11,18 @@ func (v *nativeView) settingValue(title string, value func() string) *widget {
 	return v.box("", true, 12, false, v.label(title, "field-label tight-label"), v.settingText(value))
 }
 func (v *nativeView) alignedSetting(title string, control *widget) *widget {
-	return v.settingControlRow(title, control, 132)
+	width := float32(108)
+	if v.mobile {
+		width = 92
+	}
+	return v.settingControlRow(title, control, width)
 }
 func (v *nativeView) settingControlRow(title string, control *widget, labelWidth float32) *widget {
 	return v.box("", true, 12, false, v.settingLabel(title, labelWidth), control)
 }
 func (v *nativeView) settingLabel(title string, width float32) *widget {
 	label := v.box("", true, 0, false, v.label(title, "field-label"))
-	label.pointer.Width(width).Justify(ui.End)
+	label.pointer.Width(width).Justify(ui.Start)
 	return label
 }
 

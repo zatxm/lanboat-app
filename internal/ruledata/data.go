@@ -21,8 +21,11 @@ import (
 	"time"
 )
 
+// A string keeps the bundled archive in read-only memory, where clean pages
+// are released after installation instead of staying in writable data.
+//
 //go:embed assets/lanboat-allinone-rules.tar.gz
-var initial []byte
+var initial string
 
 var releaseURL = "https://github.com/zatxm/geoip/releases/latest/download/"
 
@@ -54,7 +57,7 @@ func Ensure(root string) error {
 	if _, err := Current(root); err == nil {
 		return nil
 	}
-	_, err := install(root, bytes.NewReader(initial))
+	_, err := install(root, strings.NewReader(initial))
 	return err
 }
 

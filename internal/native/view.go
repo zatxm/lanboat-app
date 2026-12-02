@@ -59,6 +59,51 @@ func (v *nativeView) button(text, kind string, config, disabled bool, action fun
 	v.controls = append(v.controls, control{w, config, disabled})
 	return w
 }
+
+// moreButton opens a text dropdown. Entries are built on demand, so labels and
+// visibility follow the current state.
+func (v *nativeView) moreButton(entries func() []menuEntry) *widget {
+	w := v.button("更多", "link icon-only icon-more", false, false, nil)
+	w.menu = entries
+	w.event = func(event, value string) {
+		if !v.ui.busy {
+			w.openMenu()
+		}
+	}
+	return w
+}
+
+const menuWidth = 184
+
+func (w *widget) openMenu() {
+	v := w.view
+	entries := w.menu()
+	items := make([]ui.MenuItem, 0, len(entries))
+	for _, e := range entries {
+		action := e.action
+		items = append(items, ui.MenuItem{Label: v.translate(e.label), Action: func() { w.runMenu(action) }})
+	}
+	r := w.pointer.Bounds()
+	v.doc.ContextMenu(w.pointer, r.X+r.W-menuWidth, r.Y+r.H, items...)
+}
+
+// runMenu runs a dropdown action as if the dropdown button itself was
+// clicked, so busy indicators and focus stay on the visible control.
+func (w *widget) runMenu(action func()) {
+	v := w.view
+	if !w.enabled || v.ui.busy {
+		return
+	}
+	last := v.ui.actionID
+	v.ui.actionID = w.id
+	action()
+	v.ui.actionID = last
+	if v.tester != nil {
+		v.flush()
+	} else {
+		requestIdle()
+	}
+}
 func (v *nativeView) input(id, placeholder string, multiline, secret, readOnly bool) *widget {
 	kind := "entry"
 	if multiline {
@@ -235,7 +280,6 @@ func (v *nativeView) render() {
 	v.routing = nil
 	v.nodeContainer = nil
 	v.nodeViewport, v.mobileNodes, v.mobileRows = nil, nil, nil
-	v.exportNodes = nil
 	v.nodeScroll = nil
 	v.logContainer = nil
 	v.logSignature = ""
@@ -252,9 +296,6 @@ func (v *nativeView) render() {
 		if t, ok := map[string]string{"rule-test": "测试规则", "routing-control": "分流控制", "routing-groups": "策略组", "dns": "DNS 诊断", "proxy": "代理日志", "backups": "备份", "test-settings": "连通性测试", "tcp-settings": "TCP", "udp-settings": "UDP", "proxy-settings": "代理", "dns-query": "查询诊断", "network-logs": "查看日志", "about": "关于"}[u.detail]; ok {
 			title = t
 		}
-	}
-	if strings.HasPrefix(u.detail, "subscription:") && u.editor == "" {
-		title = "订阅详情"
 	}
 	v.title.setText(title)
 	v.save.setVisible(u.editor != "" && u.editor != "config-view")
@@ -348,7 +389,7 @@ func (v *nativeView) refresh() {
 		v.routing.setOptions(v.routingModes(), u.state.Config.Settings.Mode)
 	}
 	for _, c := range v.controls {
-		disabled := c.disabled || (c.widget == v.exportNodes && len(u.state.Config.Nodes) == 0)
+		disabled := c.disabled
 		if hasClass(c.widget.classes, "backup-action") {
 			disabled = disabled || u.backingUp || c.widget == v.backupCreate && len(u.state.Backups) >= desktop.MaxBackups
 		}
@@ -437,10 +478,6 @@ func (v *nativeView) searchBox(key, label string, submit func()) *widget {
 
 func (v *nativeView) home() {
 	u := v.ui
-	if strings.HasPrefix(u.detail, "subscription:") {
-		v.subscriptionPage(strings.TrimPrefix(u.detail, "subscription:"))
-		return
-	}
 	v.connection = v.label("连接", "connection-title toolbar-label")
 	v.power = v.button("开启连接", "switch", false, u.state.Config.Selected == "", u.connect)
 	connection := v.box("", true, 6, false, v.connection, v.power)
@@ -450,26 +487,20 @@ func (v *nativeView) home() {
 	if !v.mobile {
 		route.setTooltip("全局+TUN 接管系统 TCP/UDP 流量；连接时可能需要系统授权，具体取决于操作系统。")
 	}
-	routing := v.box("", true, 6, false, v.label("代理模式", "field-label toolbar-label"), route)
-	test := v.button("延迟测试", "link icon-only icon-test", false, false, u.testVisibleNodes)
-	test.update = func() {
-		if u.testing {
-			test.setText("正在检测延迟…")
-		} else {
-			test.setText("延迟测试")
+	routing := v.box("", true, 6, false, v.label("代理", "field-label toolbar-label"), route)
+	settings := v.box("", true, 10, false, connection, routing)
+	addButton := v.button("创建", "link icon-only icon-add", true, false, func() { u.editNode(profile.Node{Type: "subscribe"}) })
+	more := v.moreButton(func() []menuEntry {
+		entries := []menuEntry{
+			{"测速", func() { u.openExternal(u.state.Config.Settings.SpeedTarget()) }},
+			{"延迟测试", u.testVisibleNodes},
 		}
-	}
-	importButton := v.button("导入", "link icon-only icon-upload", true, false, u.importNodes)
-	addButton := v.button("添加节点", "link icon-only icon-add", true, false, func() { u.editNode(profile.Node{Type: "subscribe"}) })
-	settings := v.box("", true, 18, false, connection, routing)
-	v.exportNodes = v.button("导出节点", "link icon-only icon-export", false, false, func() { u.exportData("nodes", "") })
-	actions := v.box("", true, 8, false, v.button("测速", "link icon-only icon-speed", false, false, func() { u.openExternal(u.state.Config.Settings.SpeedTarget()) }), test, v.exportNodes, importButton, addButton)
-	var nodeToolbar *widget
-	if v.compactWindow() {
-		nodeToolbar = v.box("home-toolbar", false, 8, false, settings, v.box("", true, 0, false, v.spacer(), actions))
-	} else {
-		nodeToolbar = v.box("home-toolbar", true, 4, false, settings, v.spacer(), actions)
-	}
+		if len(u.state.Config.Nodes) != 0 {
+			entries = append(entries, menuEntry{"导出节点", func() { u.exportData("nodes", "") }})
+		}
+		return append(entries, menuEntry{"导入", u.importNodes})
+	})
+	nodeToolbar := v.box("home-toolbar", true, 4, false, settings, v.spacer(), addButton, more)
 	searchField := v.searchBox("search", "搜索节点", func() {
 		if v.mobileNodes != nil {
 			v.mobileNodes.ScrollTo(0)
@@ -538,40 +569,39 @@ func (v *nativeView) renderNodes() {
 		panel := v.box("panel group", false, 0, false)
 		groupButton := v.button(g.Name, func() string {
 			if expanded {
-				return "row-button disclosure disclosure-open"
+				return "row-button disclosure disclosure-open wrap"
 			}
-			return "row-button disclosure"
+			return "row-button disclosure wrap"
 		}(), false, false, func() { u.expanded[g.ID] = !u.expanded[g.ID]; u.nodesDirty = true; u.notify() })
 		groupButton.raw = g.ID != ""
 		groupButton.localize()
-		header := v.box("group-row", true, 8, false, groupButton, v.label(fmt.Sprintf("%d 个", count), "help"))
+		auto := v.icon("auto")
+		auto.setTooltip("已开启自动选择")
+		auto.update = func() { auto.setVisible(u.state.Config.Settings.AutoSelectEnabled(g.ID)) }
+		auto.update()
+		header := v.box("group-row", true, 8, false, groupButton, v.label(fmt.Sprintf("%d 个", count), "help"), auto)
 		if g.ID != "" {
 			v.pack(header, v.button("更新订阅", "link icon-only icon-refresh", true, false, func() {
 				u.submit(func() error { _, err := u.backend.RefreshSubscription(g.ID); return err }, func() { u.notice = "订阅已更新" })
 			}))
 		}
-		const autoClass = "link icon-only icon-auto group-auto-select"
-		auto := v.button("自动选择", autoClass, true, false, func() { u.toggleAutoSelect(g.ID) })
-		auto.setTooltip("自动选择延迟最低的服务器")
-		auto.update = func() {
-			class := "button " + autoClass
+		v.pack(header, v.moreButton(func() []menuEntry {
+			autoLabel := "自动选择"
 			if u.state.Config.Settings.AutoSelectEnabled(g.ID) {
-				class += " auto-select-on"
+				autoLabel = "关闭自动选择"
 			}
-			auto.setClasses(class)
-		}
-		auto.update()
-		v.pack(header, auto, v.button("延迟检测", "link icon-only icon-test", false, count == 0, func() { u.testGroupNodes(g.ID) }))
-		if g.ID == "" {
-			v.pack(header, v.button("删除所有本地节点", "link danger icon-only icon-delete", true, false, func() {
-				u.confirm = &deletion{kind: "localnodes"}
-				u.notify()
-			}))
-		} else {
-			v.pack(header, v.button("订阅详情", "link icon-only icon-info", false, false, func() { u.openDetail("subscription:" + g.ID) }))
-			v.pack(header, v.button("分享订阅", "link icon-only icon-share", false, false, func() { u.share("subscription", g.ID, g.Name) }))
-			v.pack(header, v.button("删除订阅", "link danger icon-only icon-delete", true, false, func() { u.confirm = &deletion{kind: "subscription", id: g.ID, name: g.Name}; u.notify() }))
-		}
+			entries := []menuEntry{{autoLabel, func() { u.toggleAutoSelect(g.ID) }}}
+			if count != 0 {
+				entries = append(entries, menuEntry{"延迟测试", func() { u.testGroupNodes(g.ID) }})
+			}
+			if g.ID == "" {
+				return append(entries, menuEntry{"删除节点", func() { u.confirm = &deletion{kind: "localnodes"}; u.notify() }})
+			}
+			return append(entries,
+				menuEntry{"修改", func() { u.editSubscription(g) }},
+				menuEntry{"分享", func() { u.share("subscription", g.ID, g.Name) }},
+				menuEntry{"删除", func() { u.confirm = &deletion{kind: "subscription", id: g.ID, name: g.Name}; u.notify() }})
+		}))
 		if virtual {
 			v.pack(panel, header)
 			panel.parent = v.nodeContainer
@@ -606,7 +636,6 @@ func (v *nativeView) homeNodeRow(n profile.Node, last, local bool) (row, delay *
 	u := v.ui
 	delay = v.label("", "help")
 	name, _ := profile.SplitNodeFlag(n.Name)
-	detail := v.button("节点详情", "link icon-only icon-info", false, false, func() { u.editNode(n) })
 	offline := v.icon("unreachable")
 	offline.setTooltip("节点连通性测试失败")
 	status := v.box("node-measurement", true, 0, false, delay, offline)
@@ -628,19 +657,22 @@ func (v *nativeView) homeNodeRow(n profile.Node, last, local bool) (row, delay *
 	if code := profile.NodeFlagCountry(n.Flag); code != "" {
 		v.pack(row, v.countryIcon(code))
 	}
-	v.pack(row,
-		v.box("", false, 4, true, v.dataLabel(name, "node-name node-title"), v.dataLabel(nodeDescription(n), "help")),
-		status, detail,
-		v.button("分享节点", "link icon-only icon-share", false, false, func() { u.share("node", n.ID, n.Name) }))
+	v.pack(row, v.box("", false, 4, true, v.dataLabel(name, "node-name node-title wrap"), v.dataLabel(nodeDescription(n), "help")), status)
+	share := func() { u.share("node", n.ID, n.Name) }
+	remove := func() { u.confirm = &deletion{kind: "node", id: n.ID, name: n.Name}; u.notify() }
 	if local {
-		v.pack(row, v.button("复制节点", "link icon-only icon-copy", true, false, func() {
-			u.submit(func() error { return u.backend.CopyNode(n.ID) }, nil)
+		v.pack(row, v.button("分享", "link icon-only icon-share", false, false, share), v.moreButton(func() []menuEntry {
+			return []menuEntry{
+				{"修改", func() { u.editNode(n) }},
+				{"复制", func() { u.submit(func() error { return u.backend.CopyNode(n.ID) }, nil) }},
+				{"删除", remove},
+			}
+		}))
+	} else {
+		v.pack(row, v.moreButton(func() []menuEntry {
+			return []menuEntry{{"修改", func() { u.editNode(n) }}, {"分享", share}, {"删除", remove}}
 		}))
 	}
-	v.pack(row, v.button("删除节点", "link danger icon-only icon-delete", true, false, func() {
-		u.confirm = &deletion{kind: "node", id: n.ID, name: n.Name}
-		u.notify()
-	}))
 	row.update = func() {
 		selected := u.state.Config.Selected
 		if u.status.Connected && u.status.ActiveNode != "" {
@@ -705,14 +737,19 @@ func (v *nativeView) rules() {
 		if r.Disabled {
 			toggle, toggleStyle = "启用", "link icon-only icon-close danger rule-state"
 		}
-		row := v.box("node-row", true, 8, false, v.label(strconv.Itoa(i+1), "help"), v.box("", false, 5, true, v.dataLabel(r.Value, "node-name node-title"), v.label(typeLabel, "help")), v.dataLabel(u.policyLabel(r.Action), "strategy"),
+		remove := func() {
+			u.confirm = &deletion{kind: "custom-rule", name: r.Value, run: func() { rules := slices.Clone(u.state.Config.Rules); save(append(rules[:i], rules[i+1:]...)) }}
+			u.notify()
+		}
+		row := v.box("node-row", true, 8, false, v.label(strconv.Itoa(i+1), "help"), v.box("", false, 5, true, v.dataLabel(r.Value, "node-name node-title wrap"), v.label(typeLabel, "help")), v.dataLabel(u.policyLabel(r.Action), "strategy"),
 			v.button(toggle, toggleStyle, true, false, func() { rules := slices.Clone(u.state.Config.Rules); rules[i].Disabled = !r.Disabled; save(rules) }),
-			v.button("编辑", "link icon-only icon-edit", true, false, func() { u.editCustomRule(r) }),
-			v.button("上移", "link icon-only icon-up", true, i == 0, func() { move(-1) }), v.button("下移", "link icon-only icon-down", true, i == len(u.state.Config.Rules)-1, func() { move(1) }),
-			v.button("删除", "link icon-only icon-delete", true, false, func() {
-				u.confirm = &deletion{kind: "custom-rule", name: r.Value, run: func() { rules := slices.Clone(u.state.Config.Rules); save(append(rules[:i], rules[i+1:]...)) }}
-				u.notify()
-			}))
+			v.button("编辑", "link icon-only icon-edit", true, false, func() { u.editCustomRule(r) }))
+		if v.mobile {
+			v.pack(row, v.ruleMenu(false, i == 0, i == len(u.state.Config.Rules)-1, move, remove))
+		} else {
+			v.pack(row, v.button("上移", "link icon-only icon-up", true, i == 0, func() { move(-1) }), v.button("下移", "link icon-only icon-down", true, i == len(u.state.Config.Rules)-1, func() { move(1) }),
+				v.button("删除", "link icon-only icon-delete", true, false, remove))
+		}
 		if i > 0 {
 			v.pack(list, v.create("separator", props{}))
 		}
@@ -894,10 +931,10 @@ func (v *nativeView) subscriptionFields(box *widget) {
 	v.pack(box, v.nodeRow("保留分流规则", v.switchInput("subKeepRules", "保留分流规则")), v.remarkField("留空使用订阅域名"))
 }
 
+// nodeDescription names the protocol on the second line of a node row.
 func nodeDescription(n profile.Node) string {
-	if n.Kind() == "ss" {
-		return n.Method
+	if p, ok := profile.ProtocolByID(n.Kind()); ok && p.Label != "" {
+		return p.Label
 	}
-	p, _ := profile.ProtocolByID(n.Kind())
-	return p.Label
+	return n.Kind()
 }

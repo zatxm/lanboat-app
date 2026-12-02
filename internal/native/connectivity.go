@@ -85,7 +85,7 @@ func (v *nativeView) connectivityPage() {
 			applied = func() string { return u.state.Config.Settings.SpeedTarget() }
 			test = func() { u.openExternal(applied()) }
 		}
-		value := v.dataLabel(applied(), "node-name applied-url")
+		value := v.dataLabel(applied(), "node-name applied-url wrap")
 		value.setExpand(true)
 		value.update = func() { value.setText(applied()) }
 		row := v.box("", true, 8, false, v.label("URL", "field-label"), value)

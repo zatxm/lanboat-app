@@ -4,9 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
-	"strings"
 
 	"github.com/zatxm/lanboat-app/internal/i18n"
 )
@@ -111,17 +109,4 @@ func (u *UI) openExternal(target string) {
 		go cmd.Wait()
 		return nil
 	}, nil)
-}
-func displayDataDir(dir string) string {
-	home, err := os.UserHomeDir()
-	if err == nil {
-		rel, err := filepath.Rel(home, dir)
-		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			if rel == "." {
-				return "~"
-			}
-			return "~" + string(filepath.Separator) + rel
-		}
-	}
-	return dir
 }

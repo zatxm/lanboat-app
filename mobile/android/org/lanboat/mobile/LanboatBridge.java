@@ -178,4 +178,12 @@ public final class LanboatBridge {
         });
         return true;
     }
+
+    // Back on the home screen keeps the UI and VPN running, like the launcher.
+    public static boolean moveToBack() {
+        Activity host = activity.get();
+        if (host == null || host.isFinishing()) return false;
+        host.runOnUiThread(() -> host.moveTaskToBack(true));
+        return true;
+    }
 }

@@ -40,8 +40,8 @@ func TestLargeMobileNodeListKeepsOnlyVisibleWidgets(t *testing.T) {
 		t.Fatalf("last visible row %d, %d live node rows", last, len(v.mobileRows))
 	}
 	for _, c := range v.mobileRows[last].controls {
-		if c.widget.text == "节点详情" {
-			c.widget.click()
+		if c.widget.menu != nil {
+			c.widget.choose(t, "修改")
 			if u.draft.ID != "node-2499" {
 				t.Fatalf("opened the wrong node: %s", u.draft.ID)
 			}

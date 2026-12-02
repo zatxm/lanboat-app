@@ -1,6 +1,7 @@
 package native
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,9 +21,9 @@ func TestHomeNodeExportAndCopy(t *testing.T) {
 	v.render()
 	pump()
 
-	export := v.exportNodes
-	if export == nil || export.enabled || export.iconColor != lanboatTheme(v.theme).Muted {
-		t.Fatal("export must be disabled and grey when there are no nodes")
+	more := homeMore(t, v)
+	if strings.Join(more.menuLabels(), ",") != "测速,延迟测试,导入" {
+		t.Fatalf("home dropdown without nodes: %v", more.menuLabels())
 	}
 	finish := func() {
 		t.Helper()
@@ -38,34 +39,36 @@ func TestHomeNodeExportAndCopy(t *testing.T) {
 		})
 	}, nil)
 	finish()
-	if !export.enabled || v.exportNodes != export {
-		t.Fatal("adding the first node did not enable export in place")
+	if strings.Join(more.menuLabels(), ",") != "测速,延迟测试,导出节点,导入" || homeMore(t, v) != more {
+		t.Fatalf("adding the first node did not offer export in place: %v", more.menuLabels())
 	}
 	v.inputs["search"].edit("not found")
 	v.inputs["search"].dispatch("submit", "")
-	if !export.enabled {
-		t.Fatal("an empty search must leave export enabled")
+	if !slices.Contains(more.menuLabels(), "导出节点") {
+		t.Fatal("an empty search must leave export available")
 	}
 	v.inputs["search"].edit("")
 	v.inputs["search"].dispatch("submit", "")
 
-	selected := u.state.Config.Selected
-	for _, name := range []string{"Local-1", "Local-2"} {
-		var actions []string
-		var copyButton *widget
+	rowActions := func(name string) (actions []string, menu *widget) {
 		for _, c := range v.controls {
 			w := c.widget
-			if w.kind == "button" && w.parent != nil && w.parent.text == "Local" {
+			if w.kind == "button" && w.parent != nil && w.parent.text == name {
 				actions = append(actions, w.text)
-				if w.text == "复制节点" {
-					copyButton = w
+				if w.menu != nil {
+					menu = w
 				}
 			}
 		}
-		if copyButton == nil || strings.Join(actions, ",") != "节点详情,分享节点,复制节点,删除节点" {
+		return actions, menu
+	}
+	selected := u.state.Config.Selected
+	for _, name := range []string{"Local-1", "Local-2"} {
+		actions, menu := rowActions("Local")
+		if menu == nil || strings.Join(actions, ",") != "分享,更多" || strings.Join(menu.menuLabels(), ",") != "修改,复制,删除" {
 			t.Fatalf("local node actions are out of order: %v", actions)
 		}
-		copyButton.click()
+		menu.choose(t, "复制")
 		finish()
 		nodes := u.state.Config.Nodes
 		duplicate := nodes[len(nodes)-1]
@@ -80,22 +83,29 @@ func TestHomeNodeExportAndCopy(t *testing.T) {
 	u.expanded["sub"] = true
 	u.nodesDirty = true
 	pump()
-	var subscriptionActions []string
-	for _, c := range v.controls {
-		w := c.widget
-		if w.kind == "button" && w.parent != nil && w.parent.text == "Local" {
-			subscriptionActions = append(subscriptionActions, w.text)
-		}
-	}
-	if strings.Join(subscriptionActions, ",") != "节点详情,分享节点,删除节点" || !export.enabled {
-		t.Fatalf("subscription nodes must support export without a copy action: %v", subscriptionActions)
+	actions, menu := rowActions("Local")
+	if menu == nil || strings.Join(actions, ",") != "更多" || strings.Join(menu.menuLabels(), ",") != "修改,分享,删除" ||
+		!slices.Contains(more.menuLabels(), "导出节点") {
+		t.Fatalf("subscription nodes must support export without a copy action: %v", actions)
 	}
 
 	u.submit(u.backend.DeleteAllNodes, nil)
 	finish()
-	if export.enabled || v.exportNodes != export {
-		t.Fatal("deleting the last node did not disable export in place")
+	if slices.Contains(more.menuLabels(), "导出节点") || homeMore(t, v) != more {
+		t.Fatal("deleting the last node did not remove export in place")
 	}
+}
+
+// homeMore is the dropdown at the right of the home toolbar.
+func homeMore(t *testing.T, v *nativeView) *widget {
+	t.Helper()
+	for _, c := range v.controls {
+		if c.widget.menu != nil && c.widget.parent != nil && hasClass(c.widget.parent.classes, "home-toolbar") {
+			return c.widget
+		}
+	}
+	t.Fatal("home toolbar lacks its dropdown")
+	return nil
 }
 
 func TestHomeDeleteAllLocalNodes(t *testing.T) {
@@ -137,13 +147,11 @@ func TestHomeDeleteAllLocalNodes(t *testing.T) {
 	v.inputs["search"].edit("Shown")
 	v.inputs["search"].dispatch("submit", "")
 	pump()
-	deleteAll := find("删除所有本地节点")
-	detect := find("延迟检测")
-	if deleteAll == nil || detect == nil || deleteAll.parent != detect.parent || deleteAll.id <= detect.id ||
-		!hasClass(deleteAll.classes, "icon-delete") || deleteAll.iconColor != lanboatTheme(v.theme).Danger {
-		t.Fatal("local group must end with the red trash button")
+	local := moreIn(v, "本地节点")
+	if local == nil || strings.Join(local.menuLabels(), ",") != "自动选择,延迟测试,删除节点" {
+		t.Fatal("local group dropdown must offer auto select, latency test and deletion")
 	}
-	deleteAll.click()
+	local.choose(t, "删除节点")
 	pump()
 	if u.popup == nil || u.popup.title != "节点" || confirmText(u.confirm) != "确定删除所有本地节点？" || len(u.backend.GetState().Config.Nodes) != 3 {
 		t.Fatal("bulk deletion must wait for confirmation")
@@ -153,7 +161,7 @@ func TestHomeDeleteAllLocalNodes(t *testing.T) {
 	if u.popup != nil || len(u.backend.GetState().Config.Nodes) != 3 {
 		t.Fatal("cancel changed nodes")
 	}
-	deleteAll.click()
+	local.choose(t, "删除节点")
 	pump()
 	confirm := find("确认")
 	if confirm == nil || !hasClass(confirm.classes, "danger") {
@@ -172,7 +180,7 @@ func TestHomeDeleteAllLocalNodes(t *testing.T) {
 	v.inputs["search"].edit("")
 	v.inputs["search"].dispatch("submit", "")
 	pump()
-	if find("删除所有本地节点") != nil || find("删除订阅") == nil {
+	if moreIn(v, "本地节点") != nil || moreIn(v, "Feed") == nil || !slices.Contains(moreIn(v, "Feed").menuLabels(), "删除") {
 		t.Fatal("only subscription actions should remain")
 	}
 }
@@ -202,13 +210,13 @@ func TestNativeWindow(t *testing.T) {
 	clickNodeDetail := func() {
 		t.Helper()
 		for _, c := range v.controls {
-			if c.widget.text == "节点详情" && c.widget.parent != nil && strings.Contains(c.widget.parent.classes, "node-row") {
-				c.widget.click()
+			if c.widget.menu != nil && c.widget.parent != nil && strings.Contains(c.widget.parent.classes, "node-row") {
+				c.widget.choose(t, "修改")
 				pump()
 				return
 			}
 		}
-		t.Fatal("missing node detail icon")
+		t.Fatal("missing node dropdown")
 	}
 	wait := func() {
 		t.Helper()
@@ -228,6 +236,14 @@ func TestNativeWindow(t *testing.T) {
 	has := func(text string) bool {
 		for _, w := range v.widgets {
 			if strings.Contains(w.text, text) {
+				return true
+			}
+		}
+		return false
+	}
+	hasExact := func(text string) bool {
+		for _, w := range v.widgets {
+			if w.text == text {
 				return true
 			}
 		}
@@ -263,8 +279,8 @@ func TestNativeWindow(t *testing.T) {
 		if c.widget.text == "测试" || strings.Contains(c.widget.classes, "node-radio") {
 			t.Fatal("individual test or radio remained")
 		}
-		if c.widget.text == "延迟检测" && !strings.Contains(c.widget.classes, "icon-only") {
-			t.Fatal("group latency action has visible text")
+		if c.widget.menu != nil && !strings.Contains(c.widget.classes, "icon-only") {
+			t.Fatal("dropdown has visible text")
 		}
 	}
 	if updates != 2 {
@@ -281,9 +297,15 @@ func TestNativeWindow(t *testing.T) {
 				order = append(order, action.widget.text)
 			}
 		}
-		if strings.Join(order, ",") != "更新订阅,自动选择,延迟检测,订阅详情,分享订阅,删除订阅" {
+		if strings.Join(order, ",") != "更新订阅,更多" {
 			t.Fatal("subscription action order", order)
 		}
+	}
+	if labels := strings.Join(moreIn(v, "唯一订阅").menuLabels(), ","); labels != "自动选择,延迟测试,修改,分享,删除" {
+		t.Fatal("subscription dropdown", labels)
+	}
+	if labels := strings.Join(moreIn(v, "第二个订阅").menuLabels(), ","); labels != "自动选择,修改,分享,删除" {
+		t.Fatal("an empty subscription cannot be latency tested", labels)
 	}
 	u.state.Config.Nodes[0].Source = "orphan"
 	v.render()
@@ -294,14 +316,15 @@ func TestNativeWindow(t *testing.T) {
 	u.state = u.backend.GetState()
 	v.render()
 	pump()
-	click("导入")
+	homeMore(t, v).choose(t, "导入")
+	pump()
 	v.inputs["content"].edit(profile.URI(profile.Node{Name: "Imported SS", Server: "localhost", Port: 8388, Method: "aes-256-gcm", Password: "imported-private"}))
 	click("保存")
 	wait()
 	if u.editor != "" || len(u.state.Config.Nodes) != 1 || u.state.Config.Nodes[0].Source != "" {
 		t.Fatal("home import did not create local node")
 	}
-	click("添加节点")
+	click("创建")
 	if u.editor != "node" || u.draft.Type != "subscribe" || v.inputs["subURL"] == nil || !v.back.visible {
 		t.Fatal("unified subscription form missing")
 	}
@@ -366,7 +389,7 @@ func TestNativeWindow(t *testing.T) {
 	if u.state.Config.Selected != saved.ID {
 		t.Fatal("row click did not select node")
 	}
-	if u.detail != "" || v.inputs["pickerSearch"] != nil || v.back.visible || !has("代理模式") {
+	if u.detail != "" || v.inputs["pickerSearch"] != nil || v.back.visible || !hasExact("代理") {
 		t.Fatal("routing controls must stay on home without a routing page")
 	}
 	if modes[0].value != "rule" || modes[0].label != "规则" || v.inputs["search"] == nil {
@@ -379,9 +402,9 @@ func TestNativeWindow(t *testing.T) {
 			}
 		}
 	}
-	click("自动选择")
+	moreIn(v, "本地节点").choose(t, "自动选择")
 	wait()
-	if !u.state.Config.Settings.AutoSelectEnabled("") || has("回退") {
+	if !u.state.Config.Settings.AutoSelectEnabled("") || has("回退") || moreIn(v, "本地节点").menuLabels()[0] != "关闭自动选择" {
 		t.Fatal("automatic selection not saved or fallback remained")
 	}
 	u.delays[saved.ID] = 188
@@ -401,13 +424,14 @@ func TestNativeWindow(t *testing.T) {
 	if u.state.Config.Settings.Mode != "global" {
 		t.Fatal("global route not saved")
 	}
-	if v.back.visible || u.detail != "" || !has("代理模式") {
+	if v.back.visible || u.detail != "" || !hasExact("代理") {
 		t.Fatal("changing route left home")
 	}
 	v.nav["settings"].click()
 	pump()
 	click("路由规则")
-	click("测试规则")
+	moreIn(v, "创建").choose(t, "测试规则")
+	pump()
 	if !v.back.visible {
 		t.Fatal("rule test page back missing")
 	}

@@ -84,6 +84,14 @@ int lbAndroidOpen(const char *url) {
     if (target) (*env)->DeleteLocalRef(env, target);
     return finish(env, attached, ok);
 }
+int lbAndroidBackground(void) {
+    int attached = 0;
+    JNIEnv *env = getEnv(&attached);
+    if (env == NULL) return 0;
+    jmethodID method = (*env)->GetStaticMethodID(env, bridge, "moveToBack", "()Z");
+    jboolean ok = method ? (*env)->CallStaticBooleanMethod(env, bridge, method) : JNI_FALSE;
+    return finish(env, attached, ok);
+}
 
 extern void LanboatFileResult(char *);
 

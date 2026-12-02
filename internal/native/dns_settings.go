@@ -1,10 +1,12 @@
 package native
 
 import (
+	"errors"
 	"net/netip"
 	"strconv"
 	"strings"
 
+	"github.com/zatxm/lanboat-app/internal/engine"
 	"github.com/zatxm/lanboat-app/internal/profile"
 )
 
@@ -132,9 +134,12 @@ func (u *UI) prepareDNSResolver(key string) {
 func (v *nativeView) dnsToolbar() *widget {
 	u := v.ui
 	return v.box("", true, 4, false,
-		v.button("泄漏检测", "link icon-globe home-action tight-icon flush-left", false, false, u.diagnoseDNS),
+		v.button("泄漏检测", "link icon-leak home-action tight-icon flush-left", false, false, u.diagnoseDNS),
 		v.button("查询诊断", "link icon-test home-action tight-icon", false, false, func() { u.result = ""; u.openDetail("dns-query") }),
-		v.button("还原默认", "link icon-refresh home-action tight-icon flush-left", false, false, u.resetDNSDefaults))
+		v.button("还原默认", "link icon-refresh home-action tight-icon flush-left", false, false, func() {
+			u.confirm = &deletion{kind: "dns-reset", prompt: "还原DNS默认设置？未保存的修改会丢失。", run: u.resetDNSDefaults}
+			u.notify()
+		}))
 }
 
 func (v *nativeView) dnsFields(box *widget) {
@@ -161,7 +166,7 @@ func (v *nativeView) dnsFields(box *widget) {
 	layer := func(title, description string, children ...*widget) {
 		card := v.box("panel", false, 16, false, v.label(title, "dialog-title"))
 		if description != "" {
-			v.pack(card, v.label(description, "help"))
+			v.pack(card, v.label(description, "help wrap"))
 		}
 		v.pack(card, children...)
 		v.pack(box, card)
@@ -189,7 +194,7 @@ func (v *nativeView) dnsFields(box *widget) {
 	}
 	layer("引导解析", "", bootstrapRow, v.label(
 		"解析DNS及节点服务器域名，避免循环依赖。\n带协议IP还可以填写如https://1.1.1.1/dns-query或udp://[2606:4700:4700::1111]。",
-		"help"))
+		"help wrap"))
 
 	addPolicy := v.button("添加DNS策略", "link icon-only icon-add", false, false, func() {
 		u.field("dnsRuleType").SetText("DOMAIN-SUFFIX")
@@ -200,9 +205,9 @@ func (v *nativeView) dnsFields(box *widget) {
 	})
 	policy := v.input("dns.policy", "DOMAIN-SUFFIX,example.com,direct\nDOMAIN,blocked.example,reject", true, false, false)
 	help := v.box("", true, 8, false,
-		v.label("每行：类型,匹配内容,direct / proxy / bootstrap / reject，或者点击", "help"), addPolicy)
+		v.label("每行：类型,匹配内容,direct / proxy / bootstrap / reject，或者点击", "help wrap"), addPolicy)
 	layer("解析策略", "", policy, v.box("", false, 2, false, help,
-		v.label("从上到下匹配，优先于路由文件中的域名规则。", "help")))
+		v.label("从上到下匹配，优先于路由文件中的域名规则。", "help wrap")))
 
 	resolvers := v.box("", false, 12, false)
 	resolver := func(key, title string) {
@@ -270,7 +275,7 @@ func (v *nativeView) dnsFields(box *widget) {
 					u.field("dns." + key).SetText(kind + "://" + value)
 				}
 			}
-			v.pack(resolvers, fieldRow("服务器", input), fieldRow("", v.label("Bootstrap：自动使用引导DNS", "help")))
+			v.pack(resolvers, fieldRow("服务器", input), fieldRow("", v.label("Bootstrap：自动使用引导DNS", "help wrap")))
 		}
 	}
 	resolver("direct", "直连DNS")
@@ -288,7 +293,7 @@ func (v *nativeView) dnsFields(box *widget) {
 	}
 	route = append(route,
 		switchField("DNS跟随域名分流", "followRules"),
-		v.label("根据路由中的域名及规则集自动选择直连或代理DNS。", "help"),
+		v.label("根据路由中的域名及规则集自动选择直连或代理DNS。", "help wrap"),
 		selectField("地址策略", "strategy", []option{{"", "自动（推荐）"}, {"prefer_ipv4", "优先IPv4"}, {"prefer_ipv6", "优先IPv6"}, {"ipv4_only", "仅IPv4"}, {"ipv6_only", "仅IPv6"}}, false),
 		fieldRow("查询超时", textField("timeout", "5"), v.label("秒，1–30", "help")))
 	layer("解析路由", "指定解析器及DNS请求出口。", route...)
@@ -325,9 +330,25 @@ func (u *UI) addDNSPolicy() {
 	u.render()
 }
 
+const dnsLeakURL = "https://browserleaks.com/dns"
+
+// diagnoseDNS opens the web leak test directly when no DNS core is installed.
 func (u *UI) diagnoseDNS() {
 	var report string
-	u.submit(func() error { var err error; report, err = u.backend.DNSDiagnostics(); return err }, func() {
+	noCore := false
+	u.submit(func() error {
+		var err error
+		report, err = u.backend.DNSDiagnostics()
+		if errors.Is(err, engine.ErrNoDNSCore) {
+			noCore = true
+			return nil
+		}
+		return err
+	}, func() {
+		if noCore {
+			u.openExternal(dnsLeakURL)
+			return
+		}
 		u.field("dns.report").SetText(report)
 		u.popup = &popup{kind: "dns-report", title: "DNS路径检测"}
 	})

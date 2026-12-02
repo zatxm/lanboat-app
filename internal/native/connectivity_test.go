@@ -250,7 +250,7 @@ func TestNativeWindowConnectedNodeLatency(t *testing.T) {
 		if w.icon == "unreachable" {
 			offline = w
 		}
-		if w.text == "节点详情" {
+		if w.menu != nil && w.parent != nil && hasClass(w.parent.classes, "node-row") {
 			detail = w
 		}
 	}
@@ -274,7 +274,7 @@ func TestNativeWindowConnectedNodeLatency(t *testing.T) {
 	x, _, width, _ := delay.bounds()
 	detailX, _, _, _ := detail.bounds()
 	if u.connectedDelay <= 0 || !strings.HasSuffix(delay.text, "ms") || offline.visible || width == 0 || x+width > detailX {
-		t.Fatal("connected delay should be visible to the left of details", delay.text)
+		t.Fatal("connected delay should be visible to the left of the node actions", delay.text)
 	}
 	u.connect()
 	waitJob(t, u)
@@ -288,9 +288,9 @@ func TestNativeWindowConnectedNodeLatency(t *testing.T) {
 	waitProbe()
 	x, _, width, _ = offline.bounds()
 	if u.connectedDelay != -1 || !offline.visible || delay.visible || offline.tooltip == "" || width == 0 || x+width > detailX {
-		t.Fatal("unreachable warning should appear to the left of details with a tooltip")
+		t.Fatal("unreachable warning should appear to the left of the node actions with a tooltip")
 	}
-	detail.click()
+	detail.choose(t, "修改")
 	pump()
 	if u.editor != "node" || u.draft.ID != node.ID {
 		t.Fatal("latency status changed the details action")

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/goccy/go-json"
 	"github.com/zatxm/lanboat-app/internal/coreipc"
@@ -15,6 +16,9 @@ import (
 	"github.com/zatxm/lanboat-app/internal/i18n"
 	"github.com/zatxm/lanboat-app/internal/profile"
 )
+
+// ErrNoDNSCore reports that no DNS core is available for path diagnostics.
+var ErrNoDNSCore = errors.New("未找到DNS内核")
 
 // Uses native DNS transports and the active proxy bridge, without changing the running configuration.
 func (e *Engine) DNSDiagnostics(ctx context.Context, c profile.Config) (string, error) {
@@ -30,7 +34,7 @@ func (e *Engine) DNSDiagnostics(ctx context.Context, c profile.Config) (string, 
 	}
 	e.mu.Unlock()
 	if path == "" {
-		return "", fmt.Errorf("未找到DNS内核")
+		return "", ErrNoDNSCore
 	}
 	s := profile.EffectiveDNS(c, c.Settings.Mode == "tun")
 	var lines []string

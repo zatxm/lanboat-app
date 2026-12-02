@@ -55,7 +55,7 @@ func (u *UI) saveProxySection(section string) {
 }
 
 func (v *nativeView) copySetting(title string, value func() string, visible func() bool) *widget {
-	entry := v.create("entry", props{value: value(), readOnly: true, expand: true})
+	entry := v.create("entry", props{value: value(), readOnly: true, expand: true, classes: "wrap"})
 	row := v.box("", true, 12, false, v.label(title, "field-label tight-label"), entry, v.button("复制", "link icon-only icon-copy", false, false, func() { copyClipboard(value()) }))
 	row.update = func() {
 		row.setVisible(visible())
@@ -70,7 +70,7 @@ func (v *nativeView) proxyPage() {
 	u := v.ui
 	s := func() profile.Settings { return u.state.Config.Settings }
 	if !v.mobile {
-		v.settingsSummary("layers", "本地监听", func() { u.editProxy("port") }, v.settingValue("端口", func() string { return strconv.Itoa(s().Port) }), v.label("HTTP与SOCKS5共用此端口。", "help"))
+		v.settingsSummary("layers", "本地监听", func() { u.editProxy("port") }, v.settingValue("端口", func() string { return strconv.Itoa(s().Port) }), v.label("HTTP与SOCKS5共用此端口。", "help wrap"))
 		auth := v.settingValue("访问认证", func() string { return v.translate(onOff(s().Proxy.Authentication)) })
 		auth.update = func() { auth.setVisible(s().Proxy.AllowLAN) }
 		credentials := func() bool { return s().Proxy.AllowLAN && s().Proxy.Authentication }
@@ -100,13 +100,17 @@ func (v *nativeView) proxyFields(box *widget, section string) {
 				fitNativeDialog()
 			}
 		}
+		if v.mobile && len(trailing) != 0 {
+			// Phones put the explanation under the switch, where it can wrap.
+			return v.box("", false, 6, false, append([]*widget{v.formRow(title, b)}, trailing...)...)
+		}
 		return v.formRow(title, b, trailing...)
 	}
 	switch section {
 	case "port":
-		v.pack(box, field("port", "端口", "1024–65535"), v.label("HTTP与SOCKS5共用此端口。", "help"))
+		v.pack(box, field("port", "端口", "1024–65535"), v.label("HTTP与SOCKS5共用此端口。", "help wrap"))
 	case "sharing":
-		hint := v.label("仅本机可连接", "help")
+		hint := v.label("仅本机可连接", "help wrap")
 		hint.update = func() {
 			text := "仅本机可连接"
 			if u.field("proxy.lan").Text() == "true" {
@@ -120,7 +124,7 @@ func (v *nativeView) proxyFields(box *widget, section string) {
 		authGroup := v.box("", false, 14, false, switchRow("访问认证", "auth", auth), auth)
 		v.pack(box, switchRow("允许局域网设备连接", "lan", authGroup, hint), authGroup)
 	case "upstream":
-		hint := v.label("HTTP前置代理支持TCP；UDP协议需使用支持UDP的SOCKS5前置代理。", "help")
+		hint := v.label("HTTP前置代理支持TCP；UDP协议需使用支持UDP的SOCKS5前置代理。", "help wrap")
 		hint.setVisible(u.field("proxy.type").Text() == "http")
 		choice := v.selectWidget(u.field("proxy.type").Text(), []option{{"socks5", "SOCKS5"}, {"http", "HTTP"}}, false, func(value string) {
 			u.field("proxy.type").SetText(value)
@@ -136,7 +140,7 @@ func (v *nativeView) proxyFields(box *widget, section string) {
 			field("upstreamUser", "用户", "可选"),
 			field("upstreamPassword", "密码", "可选"),
 			hint)
-		v.pack(box, switchRow("启用前置代理", "upstream", fields, v.label("通过前置代理连接节点，直连流量不经过它", "help")), fields)
+		v.pack(box, switchRow("启用前置代理", "upstream", fields, v.label("通过前置代理连接节点，直连流量不经过它", "help wrap")), fields)
 	}
 	v.dialogActions(box, func() { u.saveProxySection(section) })
 }

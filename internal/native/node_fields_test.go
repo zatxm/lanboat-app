@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -404,16 +405,11 @@ func TestNativeWindowHomeDeleteIconsAndLatencyScope(t *testing.T) {
 	defer func() { active = nil; v.dispose() }()
 	v.render()
 	pump()
-	var action *widget
-	for _, c := range v.controls {
-		if c.widget.text == "删除节点" {
-			action = c.widget
-		}
+	action := moreIn(v, "delete-fixture")
+	if action == nil || !strings.Contains(action.classes, "icon-only") || !slices.Contains(action.menuLabels(), "删除") {
+		t.Fatal("missing node dropdown with deletion")
 	}
-	if action == nil || !strings.Contains(action.classes, "icon-only") {
-		t.Fatal("missing delete icon")
-	}
-	action.click()
+	action.choose(t, "删除")
 	pump()
 	if u.confirm == nil || u.confirm.kind != "node" || u.popup == nil || u.popup.title != "节点" {
 		t.Fatal("delete did not confirm")
@@ -440,34 +436,25 @@ func TestNativeWindowHomeDeleteIconsAndLatencyScope(t *testing.T) {
 	pump()
 	group := u.state.Config.Subscriptions[0].ID
 	var auto *widget
-	for _, c := range v.controls {
-		if hasClass(c.widget.classes, "group-auto-select") {
-			auto = c.widget
+	for _, w := range v.widgets {
+		if w.kind == "icon" && w.icon == "auto" {
+			auto = w
 			break
 		}
 	}
-	if auto == nil || auto.icon != "auto" || !hasClass(auto.parent.classes, "group-row") ||
-		auto.tooltip != "自动选择延迟最低的服务器" || auto.iconColor != lanboatTheme(v.theme).Muted {
-		t.Fatal("subscription header lacks the off state and tooltip")
+	menu := moreIn(v, "Test subscription")
+	if auto == nil || auto.visible || !hasClass(auto.parent.classes, "group-row") || auto.tooltip != "已开启自动选择" ||
+		menu == nil || menu.menuLabels()[0] != "自动选择" {
+		t.Fatal("subscription header lacks the off state")
 	}
-	auto.click()
+	menu.choose(t, "自动选择")
 	waitJob(t, u)
 	pump()
-	if !hasClass(auto.classes, "auto-select-on") || auto.tooltip != "自动选择延迟最低的服务器" ||
-		auto.iconColor != lanboatTheme(v.theme).Accent || !u.state.Config.Settings.AutoSelectEnabled(group) ||
+	if !auto.visible || menu.menuLabels()[0] != "关闭自动选择" || !u.state.Config.Settings.AutoSelectEnabled(group) ||
 		u.state.Config.Settings.AutoSelectEnabled("") {
 		t.Fatal("enabling the subscription did not update its header independently")
 	}
-	action = nil
-	for _, c := range v.controls {
-		if c.widget.text == "删除订阅" {
-			action = c.widget
-		}
-	}
-	if action == nil {
-		t.Fatal("missing subscription delete icon")
-	}
-	action.click()
+	moreIn(v, "Test subscription").choose(t, "删除")
 	pump()
 	if u.confirm == nil || u.confirm.kind != "subscription" {
 		t.Fatal("subscription deletion did not confirm")

@@ -17,8 +17,43 @@ func lanboatTheme(appearance string) ui.Theme {
 
 const panelRadius = 12
 
+// Phone screens use a smaller type scale; desktop sizes stay unchanged.
+const mobileBaseFont = 13
+
+func (w *widget) font(size float32) float32 {
+	if !w.view.mobile {
+		return size
+	}
+	switch {
+	case size >= 24:
+		return size - 4
+	case size >= 18:
+		return size - 3
+	case size >= 15:
+		return size - 1.5
+	case size >= 13:
+		return size - 1
+	}
+	return size - 0.5
+}
+
+// hasClass reports whether the space-separated classes contain name. It runs
+// for every style check, so it avoids building temporary strings.
 func hasClass(classes, name string) bool {
-	return strings.Contains(" "+classes+" ", " "+name+" ")
+	if name == "" {
+		return false
+	}
+	for {
+		i := strings.Index(classes, name)
+		if i < 0 {
+			return false
+		}
+		end := i + len(name)
+		if (i == 0 || classes[i-1] == ' ') && (end == len(classes) || classes[end] == ' ') {
+			return true
+		}
+		classes = classes[i+1:]
+	}
 }
 
 func usesLineButton(classes string) bool {
@@ -39,7 +74,7 @@ func buttonIcon(classes string) string {
 	if hasClass(classes, "disclosure") {
 		return "chevron"
 	}
-	for _, class := range strings.Fields(classes) {
+	for class := range strings.FieldsSeq(classes) {
 		if icon, ok := strings.CutPrefix(class, "icon-"); ok && icon != "only" && icon != "" {
 			return icon
 		}
@@ -88,8 +123,6 @@ func (w *widget) style() {
 		if is("node-editor") {
 			e.Padding(18, 6, 18, 18)
 		}
-	case is("about-key"):
-		e.Width(132)
 	case is("editor-content"):
 		e.Padding(0, 14, 0, 0)
 	case is("group-row"):
@@ -99,7 +132,10 @@ func (w *widget) style() {
 	case is("node-row"):
 		e.MinHeight(listRowHeight).Padding(11, 16).Radius(0).Clip()
 	case is("node-measurement"):
-		e.Width(76).Justify(ui.End)
+		// Phones give the empty delay column's space to the node name.
+		if !w.view.mobile {
+			e.Width(76).Justify(ui.End)
+		}
 	case w.kind == "icon" && w.icon == "unreachable":
 		w.iconColor = t.Danger
 	case is("search-field"):
@@ -107,7 +143,7 @@ func (w *widget) style() {
 	case is("share-link"):
 		e.Height(38).Padding(0, 10).Radius(8).Background(t.Raised).Clip()
 	case is("share-link-preview"):
-		e.FontSize(13).Clip()
+		e.FontSize(w.font(13)).Clip()
 	case is("alert-row"):
 		e.Background(t.Raised).Radius(9).Padding(4, 12)
 	case is("empty"):
@@ -116,13 +152,13 @@ func (w *widget) style() {
 
 	switch {
 	case is("toolbar-title"):
-		e.FontSize(21).Bold()
+		e.FontSize(w.font(21)).Bold()
 	case is("connection-title"):
-		e.FontSize(18).Bold().TextColor(t.Text)
+		e.FontSize(w.font(18)).Bold().TextColor(t.Text)
 	case is("section-title"):
-		e.FontSize(13).TextColor(t.Muted)
+		e.FontSize(w.font(13)).TextColor(t.Muted)
 	case is("log-error"):
-		e.FontSize(12).TextColor(t.Danger)
+		e.FontSize(w.font(12)).TextColor(t.Danger)
 	case is("log-level"):
 		color := t.Muted
 		if is("level-error") || is("level-fatal") || is("level-panic") || is("level-dpanic") {
@@ -132,22 +168,25 @@ func (w *widget) style() {
 		} else if is("level-info") {
 			color = t.Accent
 		}
-		e.FontSize(12).Bold().TextColor(color)
+		e.FontSize(w.font(12)).Bold().TextColor(color)
 	case is("log-message"):
-		e.FontSize(13)
+		e.FontSize(w.font(13))
 	case is("help") || is("subtitle") || is("field-label"):
-		e.FontSize(12).TextColor(t.Muted)
+		e.FontSize(w.font(12)).TextColor(t.Muted)
 	case is("node-name"):
-		e.FontSize(15)
+		e.FontSize(w.font(15))
 	case is("stat-value"):
-		e.FontSize(25).Bold()
+		e.FontSize(w.font(25)).Bold()
 	case is("stat-traffic"):
-		e.FontSize(16)
+		e.FontSize(w.font(16))
 	case is("dialog-title"):
-		e.FontSize(19).Bold()
+		e.FontSize(w.font(19)).Bold()
 	}
 	if is("compact") {
 		e.Width(110)
+	}
+	if is("fit") && len(w.options) != 0 {
+		e.Width(w.selectFitWidth())
 	}
 	if is("protocol-choice") {
 		e.Width(228)
@@ -200,13 +239,17 @@ func (w *widget) style() {
 			e.Padding(0)
 		}
 		w.iconColor = fg
-		w.buttonCaption.FontSize(14).Bold().TextColor(fg)
+		w.buttonCaption.FontSize(w.font(14)).Bold().TextColor(fg)
 	case usesLineButton(w.classes):
 		e.Height(38).Padding(0, 7).Radius(8)
 		if is("row-button") {
 			e.Height(50).Padding(0, 16)
 			if is("disclosure") {
 				e.Height(44).Padding(0, 3)
+			}
+			if is("wrap") {
+				// Long titles take as many lines as they need.
+				e.Height(0).MinHeight(44).Padding(6, 3)
 			}
 			w.iconColor = t.Muted
 		}
@@ -222,9 +265,9 @@ func (w *widget) style() {
 		if !w.enabled && !w.loading {
 			fg, w.iconColor = t.Muted, t.Muted
 		}
-		w.buttonCaption.FontSize(14).TextColor(fg)
+		w.buttonCaption.FontSize(w.font(14)).TextColor(fg)
 		if w.buttonValue != nil {
-			w.buttonValue.FontSize(13).TextColor(t.Muted)
+			w.buttonValue.FontSize(w.font(13)).TextColor(t.Muted)
 		}
 	case is("backup-tab"):
 		bg, border, fg := t.Surface, t.Border, t.Text
@@ -250,6 +293,27 @@ func (w *widget) style() {
 }
 
 const listRowHeight = 64
+
+// selectFitWidth fits a select to its longest option plus the chevron.
+func (w *widget) selectFitWidth() float32 {
+	font := float32(ui.Light.FontSize)
+	if w.view.mobile {
+		font = mobileBaseFont
+	}
+	var widest float32
+	for _, o := range w.options {
+		var width float32
+		for _, r := range w.view.translate(o.label) {
+			if r >= 0x2e80 {
+				width += font
+			} else {
+				width += font * .62
+			}
+		}
+		widest = max(widest, width)
+	}
+	return widest + 50
+}
 
 func (w *widget) selectedRowColor() ui.Color {
 	return lanboatTheme(w.view.theme).Raised
@@ -318,8 +382,34 @@ func (w *widget) paintLineIcon(p *ui.Painter, icon string) {
 	case "home":
 		path(pair(-8, -1), pair(0, -8), pair(8, -1))
 		path(pair(-6, 0), pair(-6, 7), pair(-2, 7), pair(-2, 2), pair(2, 2), pair(2, 7), pair(6, 7), pair(6, 0))
-	case "data", "test":
+	case "data":
+		line(-8, 7, 8, 7)
+		path(pair(-6, 7), pair(-6, 0), pair(-3, 0), pair(-3, 7))
+		path(pair(-1.5, 7), pair(-1.5, -7), pair(1.5, -7), pair(1.5, 7))
+		path(pair(3, 7), pair(3, -3), pair(6, -3), pair(6, 7))
+	case "test":
 		path(pair(-8, 0), pair(-4, 0), pair(-2, -6), pair(1, 7), pair(4, -2), pair(6, 0), pair(8, 0))
+	case "more":
+		for _, dx := range []float32{-6, 0, 6} {
+			p.Circle(x+dx, y, 1.5, c)
+		}
+	case "leak":
+		var drop ui.Path
+		drop.MoveTo(x, y-8)
+		drop.CubicTo(x+2, y-4, x+6, y-1, x+6, y+2.5)
+		drop.CubicTo(x+6, y+6, x+3.3, y+8, x, y+8)
+		drop.CubicTo(x-3.3, y+8, x-6, y+6, x-6, y+2.5)
+		drop.CubicTo(x-6, y-1, x-2, y-4, x, y-8)
+		drop.Close()
+		p.StrokePath(&drop, 1.25, c)
+		arc(0, 2.5, 3.2, 0.3, 1.3)
+	case "browser":
+		path(pair(-8, -6), pair(8, -6), pair(8, 6), pair(-8, 6), pair(-8, -6))
+		line(-8, -3, 8, -3)
+		p.Circle(x-6, y-4.5, 0.7, c)
+		p.Circle(x-4, y-4.5, 0.7, c)
+		ring(0, 1.5, 2.6)
+		line(1.9, 3.4, 4, 5.4)
 	case "sun", "settings":
 		if icon == "sun" {
 			ring(0, 0, 3.6)
@@ -333,24 +423,16 @@ func (w *widget) paintLineIcon(p *ui.Painter, icon string) {
 			line(6*float32(c), 6*float32(s), 8*float32(c), 8*float32(s))
 		}
 	case "auto":
-		// The filled branch, open branch and spark follow the supplied selection icon.
-		var branches ui.Path
-		branches.MoveTo(x-5.3, y-2.4)
-		branches.CubicTo(x-5.3, y+0.5, x-1, y+0.5, x-1, y+3.7)
-		branches.MoveTo(x+4.3, y-2)
-		branches.CubicTo(x+4.3, y+0.5, x-1, y+0.7, x-1, y+3.7)
-		p.StrokePath(&branches, 1.25, c)
-		p.Circle(x-5.5, y-3, 2.3, c)
-		ring(4.5, -3, 1.8)
-		ring(-1, 5.7, 1.9)
-		var star ui.Path
-		star.MoveTo(x+6.5, y-9)
-		star.QuadTo(x+6.8, y-7.4, x+8.4, y-7.1)
-		star.QuadTo(x+6.8, y-6.8, x+6.5, y-5.2)
-		star.QuadTo(x+6.2, y-6.8, x+4.6, y-7.1)
-		star.QuadTo(x+6.2, y-7.4, x+6.5, y-9)
-		star.Close()
-		p.FillPath(&star, c)
+		// A lightning bolt: switch to the fastest server automatically.
+		var bolt ui.Path
+		bolt.MoveTo(x+1.5, y-8)
+		bolt.LineTo(x-5, y+1)
+		bolt.LineTo(x-0.5, y+1)
+		bolt.LineTo(x-1.5, y+8)
+		bolt.LineTo(x+5, y-1)
+		bolt.LineTo(x+0.5, y-1)
+		bolt.Close()
+		p.StrokePath(&bolt, 1.25, c)
 	case "speed":
 		arc(0, 2, 7, math.Pi, 2*math.Pi)
 		path(pair(-7, 2), pair(-7, 5), pair(7, 5), pair(7, 2))

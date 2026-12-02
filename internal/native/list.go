@@ -6,10 +6,11 @@ import (
 	"github.com/zatxm/fego/v26/ui"
 )
 
-// Desktop lists index pages from zero; Fego numbers them from one.
+// Desktop lists index pages from zero; Fego numbers them from one. Pagers sit
+// at the right edge of their list.
 func (v *nativeView) pageBar(page, pages, total int, change func(int)) *widget {
 	bar := v.box("page-bar", false, 0, false)
-	bar.content.FillWidth().Append(ui.PaginationWithTotal(page+1, pages, total, func(next int) { change(next - 1) }))
+	bar.content.FillWidth().Append(ui.PaginationWithTotal(page+1, pages, total, func(next int) { change(next - 1) }).Justify(ui.End))
 	v.controls = append(v.controls, control{widget: bar})
 	return bar
 }

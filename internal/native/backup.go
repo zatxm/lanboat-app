@@ -62,7 +62,7 @@ func (v *nativeView) backupRow(b desktop.BackupInfo) *widget {
 		u.confirm = &deletion{kind: "backup", prompt: fmt.Sprintf("删除备份「%s」？", created), run: func() { u.deleteBackup(b.ID) }}
 		u.notify()
 	})
-	return v.box("group-row", true, 8, false, v.icon("layers"), v.box("", false, 0, true, v.dataLabel(created, "node-name")), restore, download, remove)
+	return v.box("group-row", true, 8, false, v.icon("layers"), v.box("", false, 0, true, v.dataLabel(created, "node-name wrap")), restore, download, remove)
 }
 func (u *UI) createBackup() {
 	if u.backingUp || len(u.state.Backups) >= desktop.MaxBackups {

@@ -1131,5 +1131,10 @@
   "包含节点、订阅和全部设置。备份含连接凭据，请妥善保管。": "Includes nodes, subscriptions and all preferences. Keep backups private because they contain credentials.",
   "连接尝试失败": "Connection attempt failed",
   "连接已结束": "Connection closed",
-  "HY2出口无法到达这个IPv6地址。同一网站的其他连接可能已成功。": "The HY2 exit could not reach this IPv6 address. Other connections to the same site may have succeeded."
+  "HY2出口无法到达这个IPv6地址。同一网站的其他连接可能已成功。": "The HY2 exit could not reach this IPv6 address. Other connections to the same site may have succeeded.",
+  "更多": "More",
+  "关闭自动选择": "Turn off auto select",
+  "还原DNS默认设置？未保存的修改会丢失。": "Restore the default DNS settings? Unsaved changes will be lost.",
+  "下移": "Move down",
+  "应用实际占用内存（PSS），与系统设置中的应用内存一致": "Memory actually used by the app (PSS), as shown in system settings"
 }

@@ -27,20 +27,6 @@ func actionIcon(text, kind string) string {
 	}
 	return ""
 }
-func (v *nativeView) subscriptionPage(id string) {
-	u := v.ui
-	for _, sub := range u.state.Config.Subscriptions {
-		if sub.ID != id {
-			continue
-		}
-		s := sub
-		v.group("", v.dataLabel(s.Name, "section-title"), v.row("更新于", s.UpdatedAt, false, nil), v.row("编辑订阅", "", true, func() { u.editSubscription(s) }), v.row("更新订阅", "", true, func() {
-			u.submit(func() error { _, err := u.backend.RefreshSubscription(s.ID); return err }, func() { u.notice = "订阅已更新" })
-		}), v.row("分享订阅", "", false, func() { u.share("subscription", s.ID, s.Name) }), v.row("删除订阅", "", true, func() { u.confirm = &deletion{kind: "subscription", id: s.ID, name: s.Name}; u.notify() }))
-		return
-	}
-	v.pack(v.body, v.label("订阅已删除", "help"))
-}
 
 // Only comments are renamed; executable rules and URLs retain their exact meaning.
 func displayConfigContent(content string) string {

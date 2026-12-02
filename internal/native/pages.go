@@ -90,10 +90,6 @@ func (v *nativeView) configPage() {
 		v.routingTestPage()
 		return
 	}
-	actions := v.box("", true, 8, false,
-		v.button("测试规则", "link toolbar-button icon-test", false, false, func() { u.openDetail("rule-test") }),
-		v.button("自定义规则", "link toolbar-button icon-route", false, false, func() { u.openPage("rules") }),
-		v.button("策略组", "link toolbar-button icon-layers", false, false, func() { u.openDetail("routing-groups") }))
 	autoRegion := v.translate("自动匹配")
 	if region := ruledata.Region(""); region != "" {
 		autoRegion += " · " + strings.ToUpper(region)
@@ -136,12 +132,20 @@ func (v *nativeView) configPage() {
 	updateSettings := v.button("设置", "link icon-only compact-icon icon-settings", false, false, u.editRuleUpdate)
 	updateSettings.setTooltip("自动更新设置")
 	updates := v.box("", true, 1, false, summary, updateSettings, updateNow)
-	add := v.button("新增规则配置", "link icon-only icon-add", true, false, u.importConfig)
-	if v.compactWindow() || v.compactRouting {
-		v.pack(v.body, v.box("", true, 12, false, actions, v.spacer(), add), v.box("", true, 12, false, region, v.spacer(), updates))
+	add := v.button("创建", "link icon-only icon-add", true, false, u.importConfig)
+	more := v.moreButton(func() []menuEntry {
+		return []menuEntry{
+			{"测试规则", func() { u.openDetail("rule-test") }},
+			{"自定义规则", func() { u.openPage("rules") }},
+			{"策略组", func() { u.openDetail("routing-groups") }},
+		}
+	})
+	if v.mobile {
+		v.pack(v.body, v.box("", true, 0, false, region, v.spacer()), v.box("", true, 0, false, updates, v.spacer()))
 	} else {
-		v.pack(v.body, v.box("", true, 16, false, actions, region, updates, v.spacer(), add))
+		v.pack(v.body, v.box("", true, 16, false, region, updates, v.spacer()))
 	}
+	v.pack(v.body, v.box("", true, 4, false, v.spacer(), add, more))
 	list := v.box("routing-files", false, 0, false)
 	start, end, pager := v.listRange("config-files", len(u.state.Config.Files))
 	for i := start; i < end; i++ {
@@ -151,10 +155,6 @@ func (v *nativeView) configPage() {
 		if err != nil {
 			info = err.Error()
 		}
-		edit, icon := "编辑", "edit"
-		if f.ID == "default" {
-			edit, icon = "查看", "info"
-		}
 		rowClass := "node-row routing-file-row"
 		if i == start {
 			rowClass += " routing-file-first"
@@ -162,9 +162,27 @@ func (v *nativeView) configPage() {
 		if i == end-1 {
 			rowClass += " routing-file-last"
 		}
-		row := v.box(rowClass, true, 8, false, v.box("", false, 5, true, v.dataLabel(f.Name, "node-name node-title"), v.label(info, "help")), v.button("分流控制", "link icon-only icon-route", false, false, func() { u.openRoutingFile(f) }), v.button(edit, "link icon-only icon-"+icon, f.ID != "default", false, func() { u.editConfigFile(f) }), v.button("复制", "link icon-only icon-copy", true, false, func() {
-			u.submit(func() error { return u.backend.CopyConfigFile(f.ID) }, func() { u.notice = ""; u.render() })
-		}), v.button("导出", "link icon-only icon-export", false, false, func() { u.exportData("config", f.ID) }))
+		var open *widget
+		if f.ID == "default" {
+			open = v.button("查看", "link icon-only icon-info", false, false, func() { u.editConfigFile(f) })
+		} else {
+			open = v.button("编辑", "link icon-only icon-edit", true, false, func() { u.editConfigFile(f) })
+		}
+		fileMenu := v.moreButton(func() []menuEntry {
+			entries := []menuEntry{
+				{"分流控制", func() { u.openRoutingFile(f) }},
+				{"复制", func() {
+					u.submit(func() error { return u.backend.CopyConfigFile(f.ID) }, func() { u.notice = ""; u.render() })
+				}},
+				{"导出", func() { u.exportData("config", f.ID) }},
+			}
+			// The rule file in use cannot be deleted.
+			if f.ID != "default" && f.ID != u.state.Config.ActiveFile {
+				entries = append(entries, menuEntry{"删除", func() { u.confirm = &deletion{kind: "file", id: f.ID, name: f.Name}; u.notify() }})
+			}
+			return entries
+		})
+		row := v.box(rowClass, true, 8, false, v.box("", false, 5, true, v.dataLabel(f.Name, "node-name node-title wrap"), v.label(info, "help wrap")), open, fileMenu)
 		row.text = f.Name
 		row.update = func() {
 			class := rowClass
@@ -179,11 +197,6 @@ func (v *nativeView) configPage() {
 			}
 		}
 		v.controls = append(v.controls, control{row, false, false})
-		if f.ID != "default" {
-			button := v.button("删除配置", "link icon-only icon-delete", true, false, func() { u.confirm = &deletion{kind: "file", id: f.ID, name: f.Name}; u.notify() })
-			button.update = func() { button.setVisible(f.ID != u.state.Config.ActiveFile) }
-			v.pack(row, button)
-		}
 		if i > start {
 			v.pack(list, v.create("separator", props{}))
 		}
@@ -236,7 +249,7 @@ func (v *nativeView) dataPage() {
 		days, _ := strconv.Atoi(value)
 		u.changeSettings(func(s *profile.Settings) { s.LogRetention = days })
 	})
-	retention.setClasses("compact")
+	retention.setClasses("fit")
 	retention.update = func() { retention.setOptions(retention.options, strconv.Itoa(u.state.Config.Settings.LogRetention)) }
 	toggle := func(title, hint string, value func() bool, change func(*profile.Settings)) *widget {
 		b := v.button(title, "switch", false, false, func() { u.changeSettings(change) })
@@ -247,12 +260,12 @@ func (v *nativeView) dataPage() {
 			}
 			b.setClasses(class)
 		}
-		text := v.box("", false, 4, true, v.label(title, "node-name"), v.label(hint, "help"))
+		text := v.box("", false, 4, true, v.label(title, "node-name wrap"), v.label(hint, "help wrap"))
 		return v.box("group-row", true, 12, false, text, b)
 	}
 	proxy := toggle("记录代理日志", "每个连接结束时记录目标、匹配规则、出站、耗时和流量；被拒绝或失败的连接立即记录", func() bool { return u.state.Config.Settings.ProxyLog }, func(s *profile.Settings) { s.ProxyLog = !s.ProxyLog })
 	dns := toggle("记录DNS日志", "记录每次DNS查询的域名、类型、结果和耗时", func() bool { return u.state.Config.Settings.DNSLog }, func(s *profile.Settings) { s.DNSLog = !s.DNSLog })
-	v.group("", v.box("group-row", true, 12, false, v.box("", false, 4, true, v.label("自动删除", "node-name"), v.label("超过保留天数的代理、DNS和应用日志会被删除", "help")), retention), proxy, dns)
+	v.group("", v.box("group-row", true, 12, false, v.box("", false, 4, true, v.label("自动删除", "node-name wrap"), v.label("超过保留天数的代理、DNS和应用日志会被删除", "help wrap")), retention), proxy, dns)
 }
 func (u *UI) changeSettings(change func(*profile.Settings)) {
 	if u.busy {

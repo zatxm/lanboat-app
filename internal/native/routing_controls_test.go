@@ -136,7 +136,7 @@ func TestNativeWindowRoutingControls(t *testing.T) {
 	}
 	u.back()
 	pump()
-	find("策略组").click()
+	moreIn(v, "创建").choose(t, "策略组")
 	pump()
 	find("创建策略组").click()
 	pump()

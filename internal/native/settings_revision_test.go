@@ -2,6 +2,8 @@ package native
 
 import (
 	"runtime"
+
+	"github.com/zatxm/lanboat-app/internal/appmeta"
 	"strings"
 	"testing"
 )
@@ -69,18 +71,17 @@ func TestNativeWindowSettingsRevision(t *testing.T) {
 	if !found {
 		t.Fatal("About memory did not update")
 	}
-	if !strings.Contains(button(displayDataDir(u.state.DataDir)).classes, "flush-left") {
-		t.Fatal("folder icon alignment")
-	}
-	folder := button(displayDataDir(u.state.DataDir))
-	fx, _, _, _ := folder.bounds()
+	var versionX, goX int
 	for _, w := range v.widgets {
-		if w.text == runtime.Version() {
-			x, _, _, _ := w.bounds()
-			if fx != x {
-				t.Fatal("folder icon is not aligned with About values", fx, x)
-			}
+		switch w.text {
+		case runtime.Version():
+			goX, _, _, _ = w.bounds()
+		case appmeta.Version:
+			versionX, _, _, _ = w.bounds()
 		}
+	}
+	if versionX == 0 || versionX != goX {
+		t.Fatal("About values are not aligned", versionX, goX)
 	}
 	u.closePopup()
 	pump()
@@ -102,9 +103,14 @@ func TestNativeWindowSettingsRevision(t *testing.T) {
 		t.Fatal("DNS toolbar actions too far apart")
 	}
 	u.field("dns.bootstrap").SetText("udp://9.9.9.9")
-	u.resetDNSDefaults()
+	reset.click()
 	pump()
-	if u.notice != "" || u.field("dns.bootstrap").Text() != "system" {
+	if u.popup == nil || u.popup.kind != "confirm" || u.field("dns.bootstrap").Text() != "udp://9.9.9.9" {
+		t.Fatal("DNS reset must ask for confirmation first")
+	}
+	button("确认").click()
+	pump()
+	if u.popup != nil || u.notice != "" || u.field("dns.bootstrap").Text() != "system" {
 		t.Fatal("DNS reset not quiet")
 	}
 	u.back()
@@ -115,7 +121,7 @@ func TestNativeWindowSettingsRevision(t *testing.T) {
 	u.state = u.backend.GetState()
 	u.openPage("config")
 	pump()
-	button("删除配置").click()
+	moreIn(v, "delete-me.conf").choose(t, "删除")
 	pump()
 	if u.popup == nil || u.popup.kind != "confirm" {
 		t.Fatal("file delete must be a popup")
@@ -134,7 +140,7 @@ func TestNativeWindowSettingsRevision(t *testing.T) {
 	if len(u.backend.GetState().Config.Files) != 2 {
 		t.Fatal("cancel deleted file")
 	}
-	button("删除配置").click()
+	moreIn(v, "delete-me.conf").choose(t, "删除")
 	pump()
 	button("确认").click()
 	waitJob(t, u)
@@ -144,7 +150,7 @@ func TestNativeWindowSettingsRevision(t *testing.T) {
 	}
 	u.closePopup()
 	pump()
-	button("复制").click()
+	moreIn(v, u.state.Config.Files[0].Name).choose(t, "复制")
 	waitJob(t, u)
 	pump()
 	if len(u.state.Config.Files) != 2 || u.notice != "" {

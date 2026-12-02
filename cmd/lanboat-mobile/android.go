@@ -9,6 +9,7 @@ int lbAndroidStart(int64_t request);
 int lbAndroidStop(int64_t request);
 int lbAndroidProtect(int64_t request, int fd);
 int lbAndroidOpen(const char *url);
+int lbAndroidBackground(void);
 */
 import "C"
 
@@ -139,3 +140,6 @@ func openExternal(url string) error {
 	}
 	return nil
 }
+
+// backgroundHandler leaves the app running when Back is pressed on the home screen.
+var backgroundHandler = func() { C.lbAndroidBackground() }

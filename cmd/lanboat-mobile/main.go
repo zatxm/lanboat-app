@@ -11,7 +11,10 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
+	"runtime/debug"
+	"sync"
 	"sync/atomic"
 
 	"github.com/zatxm/lanboat-app/internal/appmeta"
@@ -23,7 +26,7 @@ import (
 	"go.uber.org/zap"
 )
 
-var running atomic.Bool
+var running, pending atomic.Bool
 var home atomic.Pointer[string]
 
 //export LanboatHome
@@ -33,13 +36,25 @@ func LanboatHome(path, zone, language *C.char) {
 	home.Store(&s)
 }
 
+// FegoStart runs when an activity is created. If the previous UI is still
+// shutting down after its activity finished, the UI starts again afterwards.
+//
 //export FegoStart
 func FegoStart() {
+	pending.Store(true)
 	if running.CompareAndSwap(false, true) {
-		go func() {
-			defer running.Store(false)
-			main()
-		}()
+		go runUI()
+	}
+}
+
+func runUI() {
+	for {
+		pending.Store(false)
+		main()
+		running.Store(false)
+		if !pending.Load() || !running.CompareAndSwap(false, true) {
+			return
+		}
 	}
 }
 
@@ -49,27 +64,58 @@ func localBackend(ctx context.Context, in io.Reader, out io.Writer) error {
 	})
 }
 
-func main() {
+// The backend and its VPN outlive the UI: Android can destroy and recreate
+// the activity while the process and its VPN service keep running.
+var session struct {
+	sync.Mutex
+	app    *desktop.App
+	logger *zap.Logger
+}
+
+func backend() (*desktop.App, *zap.Logger) {
+	session.Lock()
+	defer session.Unlock()
+	if session.app != nil {
+		return session.app, session.logger
+	}
 	path := home.Load()
 	if path == nil || !filepath.IsAbs(*path) {
-		return
+		return nil, nil
 	}
 	dir := filepath.Join(*path, "lanboat")
 	if err := appmeta.Prepare(dir); err != nil {
-		return
+		return nil, nil
+	}
+	// The UI and the proxy core share this process; keep the heap as small
+	// as the separate desktop processes keep theirs.
+	if os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(64 << 20)
+	}
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(80)
 	}
 	logger, logs, closeLogs := desktop.NewLogger(dir)
-	defer closeLogs()
 	coreipc.SetEmbeddedBackend(localBackend)
 	native.SetMobileHandlers(openExternal, mobileFile)
+	native.SetMobileBackground(backgroundHandler)
 	app, err := desktop.New(dir, "", logger, logs)
 	if err != nil {
 		logger.Error("open mobile profile", zap.Error(err))
+		closeLogs()
+		return nil, nil
+	}
+	app.UseMobileLauncher(launchVPN)
+	session.app, session.logger = app, logger
+	return app, logger
+}
+
+func main() {
+	app, logger := backend()
+	if app == nil {
 		return
 	}
-	defer app.Shutdown(nil)
-	app.UseMobileLauncher(launchVPN)
 	if err := native.Run(app, logger); err != nil {
 		logger.Error("start mobile UI", zap.Error(err))
 	}
+	_ = logger.Sync()
 }

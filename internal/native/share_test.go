@@ -95,25 +95,20 @@ func TestNativeWindowSharingPortAndNotifications(t *testing.T) {
 	}
 	u.openPage("config")
 	pump()
-	var first, second, add *widget
+	var add, more *widget
 	for _, c := range v.controls {
-		switch c.widget.text {
-		case "测试规则":
-			first = c.widget
-		case "自定义规则":
-			second = c.widget
-		case "新增规则配置":
+		if c.widget.text == "创建" {
 			add = c.widget
 		}
 	}
-	if first == nil || second == nil || add == nil || first.expand || add.expand {
+	more = moreIn(v, "创建")
+	if add == nil || more == nil || add.expand || more.expand {
 		t.Fatal("routing toolbar stretched")
 	}
-	x, _, w, _ := first.bounds()
-	x2, _, _, _ := second.bounds()
 	a, _, aw, _ := add.bounds()
+	m, _, mw, _ := more.bounds()
 	bx, _, bw, _ := v.body.bounds()
-	if x != bx || x2 > x+w+20 || a+aw != bx+bw || a-x2 < 200 {
-		t.Fatal("routing toolbar alignment", x, x2, a, aw, bx, bw)
+	if m+mw != bx+bw || a+aw > m || m-(a+aw) > 8 {
+		t.Fatal("routing toolbar alignment", a, aw, m, mw, bx, bw)
 	}
 }

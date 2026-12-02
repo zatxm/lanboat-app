@@ -112,7 +112,7 @@ func TestFegoHomeUsesViewport(t *testing.T) {
 				if hasClass(w.classes, "page-bar") {
 					t.Fatal("home has pagination")
 				}
-				if w.kind == "button" && w.text == "添加节点" {
+				if w.kind == "button" && w.text == "创建" {
 					add = w
 				}
 			}

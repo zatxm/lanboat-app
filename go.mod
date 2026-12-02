@@ -8,7 +8,7 @@ require (
 	github.com/miekg/dns v1.1.73
 	github.com/sagernet/sing v0.9.6
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
-	github.com/zatxm/fego/v26 v26.1127.164214
+	github.com/zatxm/fego/v26 v26.1201.173853
 	github.com/zatxm/lanboat-allinone/v26 v26.1126.112830
 	github.com/zatxm/lumberjack/v26 v26.0.0
 	go.uber.org/zap v1.28.0
@@ -22,7 +22,6 @@ require (
 require (
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/ebitengine/purego v0.11.3 // indirect
-	github.com/godbus/dbus/v5 v5.2.4 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	golang.org/x/crypto v0.59.0 // indirect

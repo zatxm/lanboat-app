@@ -50,6 +50,13 @@ type widget struct {
 	placeholder, tooltip, value string
 	fieldTitle                  string
 	options                     []option
+	menu                        func() []menuEntry
+}
+
+// menuEntry is one text action in a “更多” dropdown.
+type menuEntry struct {
+	label  string
+	action func()
 }
 type control struct {
 	widget           *widget
@@ -57,51 +64,64 @@ type control struct {
 }
 
 type nativeView struct {
-	tray                                                 *fego.Tray
-	logger                                               *zap.Logger
-	theme                                                string
-	language                                             string
-	window                                               *fego.Window
-	compact, compactRouting, mobile                      bool
-	events                                               fego.View
-	doc                                                  *ui.Document
-	tester                                               *ui.Tester
-	ui                                                   *UI
-	widgets                                              map[int]*widget
-	next                                                 int
-	shell, frame, scroll, main, body                     *widget
-	editorScroll                                         *widget
-	popupRoot, popupError                                *widget
-	updateCheck                                          *widget
-	popupShown                                           *popup
-	bannerRows                                           [3]*widget
-	dismissedCoreError                                   string
-	title, alert, notice, coreError, back, header, save  *widget
-	nav                                                  map[string]*widget
-	controls                                             []control
-	inputs                                               map[string]*widget
-	connection                                           *widget
-	power                                                *widget
-	routing                                              *widget
-	download                                             *widget
-	upload                                               *widget
-	totalDown                                            *widget
-	totalUp                                              *widget
-	connections                                          *widget
-	uptime                                               *widget
-	nodeContainer, nodeScroll, nodeViewport, exportNodes *widget
-	mobileNodes                                          *ui.VirtualListView
-	mobileRows                                           map[int]visibleNodeRow
-	mobileVisible                                        [2]int
-	buildingNode                                         *[]*widget
-	delayLabels                                          map[string]*widget
-	logContainer, logPager                               *widget
-	logSignature                                         string
-	backupList, backupCreate                             *widget
-	backupRows                                           []desktop.BackupInfo
+	tray                                                *fego.Tray
+	logger                                              *zap.Logger
+	theme                                               string
+	language                                            string
+	window                                              *fego.Window
+	compact, compactRouting, mobile                     bool
+	events                                              fego.View
+	doc                                                 *ui.Document
+	tester                                              *ui.Tester
+	ui                                                  *UI
+	widgets                                             map[int]*widget
+	next                                                int
+	shell, frame, scroll, main, body                    *widget
+	editorScroll                                        *widget
+	popupRoot, popupError                               *widget
+	updateCheck                                         *widget
+	popupShown                                          *popup
+	bannerRows                                          [3]*widget
+	dismissedCoreError                                  string
+	title, alert, notice, coreError, back, header, save *widget
+	nav                                                 map[string]*widget
+	controls                                            []control
+	inputs                                              map[string]*widget
+	connection                                          *widget
+	power                                               *widget
+	routing                                             *widget
+	download                                            *widget
+	upload                                              *widget
+	totalDown                                           *widget
+	totalUp                                             *widget
+	connections                                         *widget
+	uptime                                              *widget
+	nodeContainer, nodeScroll, nodeViewport             *widget
+	mobileNodes                                         *ui.VirtualListView
+	mobileRows                                          map[int]visibleNodeRow
+	mobileVisible                                       [2]int
+	buildingNode                                        *[]*widget
+	delayLabels                                         map[string]*widget
+	logContainer, logPager                              *widget
+	logSignature                                        string
+	backupList, backupCreate                            *widget
+	backupRows                                          []desktop.BackupInfo
+	// Fego wraps plain labels in dialogs itself; reflowing labels there would
+	// be measured before the dialog fits its width.
+	buildingPopup bool
 }
 
 var active *nativeView
+
+// fegoApp is the application of the current UI run. Mobile hosts start a new
+// run when Android recreates the activity after the previous one finished.
+var fegoApp = fego.App
+
+// mobileBackground moves the mobile app to the background instead of quitting
+// when Back is pressed on the home screen.
+var mobileBackground func()
+
+func SetMobileBackground(fn func()) { mobileBackground = fn }
 
 const toolkitName = "Fego"
 
@@ -120,7 +140,7 @@ func newView(u *UI) (*nativeView, error) {
 	v := &nativeView{ui: u, widgets: map[int]*widget{}, nav: map[string]*widget{}}
 	u.view = v
 	v.mobile = runtime.GOOS == "android" || runtime.GOOS == "ios"
-	v.compact, v.compactRouting = v.mobile, v.mobile
+	v.compact = v.mobile
 	v.buildRoot()
 	v.applyTheme()
 	return v, nil
@@ -152,9 +172,8 @@ func Run(backend *desktop.App, logger *zap.Logger) error {
 			return err
 		}
 	}
-	if err := fego.App.SetOptions(fego.AppOptions{ID: appID, Name: appmeta.Name, Icon: windowIcon}); err != nil {
-		return err
-	}
+	fegoApp = fego.NewAppWithOptions(fego.AppOptions{ID: appID, Name: appmeta.Name, Icon: windowIcon})
+	idleQueued.Store(false)
 	u := newUI(backend, requestIdle)
 	u.flagsEnabled = true
 	v, err := newView(u)
@@ -172,7 +191,7 @@ func Run(backend *desktop.App, logger *zap.Logger) error {
 		v.dispose()
 	}()
 	var openErr error
-	fego.App.WhenReady(func() {
+	fegoApp.WhenReady(func() {
 		opts := fego.WindowOptions{Title: title, Width: 1160, Height: 800, Content: display{v}}
 		if !mobile {
 			opts.MinWidth, opts.MinHeight = minWindowWidth, minWindowHeight
@@ -180,46 +199,82 @@ func Run(backend *desktop.App, logger *zap.Logger) error {
 		if runtime.GOOS == "darwin" {
 			opts.TitleBarIcon = trayIcon
 		}
-		v.window, openErr = fego.App.NewWindow(opts)
+		v.window, openErr = fegoApp.NewWindow(opts)
 		if openErr != nil {
 			return
 		}
+		if mobile {
+			v.window.OnClose(func(e *fego.CloseEvent) {
+				// Android Back: keep the UI and VPN alive and step back instead.
+				e.PreventDefault()
+				v.mobileBack()
+			})
+		}
 		v.render()
 		if !mobile {
-			tray, err := fego.App.NewTray(fego.TrayOptions{Icon: trayIcon, Menu: v.trayMenu()})
+			tray, err := fegoApp.NewTray(fego.TrayOptions{Icon: trayIcon, Menu: v.trayMenu()})
 			if err != nil {
 				logger.Warn("initialize system tray", zap.Error(err))
 			}
 			v.tray = tray
 		}
-		v.window.OnReady(func() {
-			go func() {
-				debug.FreeOSMemory()
-				resident.ReleaseExecutablePages()
-			}()
-		})
+		v.window.OnReady(func() { releaseMemory() })
 		go u.poll()
 		go u.backend.RunRuleUpdates(u.done)
 	})
-	err = fego.App.Run()
+	err = fegoApp.Run()
 	if openErr != nil {
 		return openErr
 	}
 	return err
 }
 
+// mobileBack closes the open menu or dialog, then the current page, and
+// finally sends the app to the background.
+func (v *nativeView) mobileBack() {
+	u := v.ui
+	switch {
+	case u.popup != nil || u.confirm != nil:
+		u.closePopup()
+	case v.doc.OverlayOpen():
+		v.send(fego.Event{Kind: fego.KeyDown, Key: "Escape"})
+		v.send(fego.Event{Kind: fego.KeyUp, Key: "Escape"})
+	case u.editor != "" || u.detail != "" || u.page != "home":
+		u.back()
+	case mobileBackground != nil:
+		mobileBackground()
+	}
+	v.flush()
+}
+
 func (v *nativeView) trayMenu() fego.Menu {
 	return fego.Menu{
 		{Label: v.translate("显示主窗口"), OnClick: v.window.Activate},
-		{Label: v.translate("退出"), OnClick: fego.App.Quit},
+		{Label: v.translate("退出"), OnClick: fegoApp.Quit},
 	}
 }
 
 var idleQueued atomic.Bool
 
+var releasing atomic.Bool
+
+// releaseMemory returns freed heap and clean program pages to the system,
+// after startup and whenever a phone app leaves the foreground.
+func releaseMemory() {
+	if releasing.CompareAndSwap(false, true) {
+		go func() {
+			defer releasing.Store(false)
+			debug.FreeOSMemory()
+			resident.ReleaseExecutablePages()
+		}()
+	}
+}
+
 func requestIdle() {
 	if idleQueued.CompareAndSwap(false, true) {
-		fego.App.Post(func() { idleQueued.Store(false); pump() })
+		if !fegoApp.Post(func() { idleQueued.Store(false); pump() }) {
+			idleQueued.Store(false)
+		}
 	}
 }
 func pump() {
@@ -240,7 +295,11 @@ func (v *nativeView) applyTheme() {
 		return
 	}
 	v.theme = t
-	v.doc.Theme(lanboatTheme(t))
+	theme := lanboatTheme(t)
+	if v.mobile {
+		theme.FontSize = mobileBaseFont
+	}
+	v.doc.Theme(theme)
 	for _, w := range v.widgets {
 		w.style()
 	}
@@ -276,21 +335,24 @@ func (v *nativeView) create(kind string, p props) *widget {
 		w.pointer.Gap(float32(p.gap))
 		routingFile := hasClass(p.classes, "routing-file-row")
 		if routingFile || hasClass(p.classes, "home-node-row") {
-			w.content = w.pointer.Height(listRowHeight).Padding(11, 16).Clip()
+			w.content = w.pointer.MinHeight(listRowHeight).Padding(11, 16).FillWidth().Clip()
 			if routingFile {
 				w.activityIcon = w.lineIcon(18).Hidden(true)
 				w.content.Append(w.activityIcon)
 			}
-			background := ui.Canvas(1, listRowHeight, w.paintRowSelection)
-			// Keep the selection canvas behind the row without affecting the row height.
-			w.pointer = ui.Column(background, w.content).Gap(-listRowHeight)
+			// The selection canvas fills the row behind wrapped content of any height.
+			w.pointer = ui.Stack(ui.Canvas(1, 1, w.paintRowSelection).Fill(), w.content)
 		}
 	case "scroll":
 		w.content = ui.Column().Gap(0)
 		w.pointer = ui.ScrollView(w.content)
 	case "entry", "text":
 		if p.readOnly {
-			w.content = ui.Text(p.value)
+			if hasClass(p.classes, "wrap") && !v.buildingPopup {
+				w.content = ui.WrappedText(p.value)
+			} else {
+				w.content = ui.Text(p.value)
+			}
 			if kind == "text" {
 				w.pointer = ui.ScrollView(w.content).MinHeight(200)
 			} else {
@@ -318,7 +380,13 @@ func (v *nativeView) create(kind string, p props) *widget {
 			w.activityIcon = w.lineIcon(18)
 			w.pointer = ui.Row(w.activityIcon).Gap(7).Clip().OnClick(w.activate)
 			if !hasClass(p.classes, "icon-only") {
-				w.buttonCaption = ui.Text("").Clip()
+				if hasClass(p.classes, "wrap") {
+					w.buttonCaption = ui.WrappedText("")
+				} else {
+					// One pixel of slack keeps Fego's dialog fitting from
+					// splitting a caption that exactly fills its button.
+					w.buttonCaption = ui.Text("").Clip().Padding(0, 1, 0, 0)
+				}
 				w.pointer.Append(w.buttonCaption)
 				if hasClass(p.classes, "chevron") {
 					w.buttonValue = ui.Text("").MaxWidth(300).Clip()
@@ -331,7 +399,15 @@ func (v *nativeView) create(kind string, p props) *widget {
 			w.pointer = ui.Button(w.displayText(), w.activate)
 		}
 	default:
-		w.pointer = ui.Text(w.displayText())
+		switch {
+		case hasClass(p.classes, "wrap") && !v.buildingPopup:
+			w.pointer = ui.WrappedText(w.displayText())
+		case v.buildingPopup:
+			// Dialog fitting wraps only text that really overflows its row.
+			w.pointer = ui.Text(w.displayText()).Padding(0, 1, 0, 0)
+		default:
+			w.pointer = ui.Text(w.displayText())
+		}
 	}
 	if w.content == nil {
 		w.content = w.pointer
@@ -531,6 +607,9 @@ func (w *widget) localizeOptions() {
 	w.content = ui.Select(labels, selected).Radius(8).OnSelect(func(i int) { w.dispatch("change", w.options[i].value) })
 	w.localizeFieldTitle()
 	w.pointer.Children(w.content)
+	if hasClass(w.classes, "fit") {
+		w.pointer.Width(w.selectFitWidth())
+	}
 }
 
 func (w *widget) localizeFieldTitle() {
@@ -594,7 +673,7 @@ func (w *widget) scheduleActivityFrame() {
 	}
 	w.activityFramePending = true
 	time.AfterFunc(65*time.Millisecond, func() {
-		fego.App.Post(func() {
+		fegoApp.Post(func() {
 			w.activityFramePending = false
 			if active != v || !w.loading || !v.containsWidget(w) {
 				return
@@ -652,16 +731,17 @@ func (d eventView) PaintIfDirty() {
 }
 
 func (d eventView) Event(e fego.Event) {
+	if e.Kind == fego.Focus && !e.Focused && d.v.mobile {
+		releaseMemory()
+	}
 	if e.Kind == fego.Resize && e.Width > 0 && e.Height > 0 {
 		v := d.v
 		scale := max(1, e.Scale)
-		width := float32(e.Width) / scale
-		compact, compactRouting := width < 940, width < 1080
-		changed, routingChanged := compact != v.compact, compactRouting != v.compactRouting
-		v.compact, v.compactRouting = compact, compactRouting
+		compact := float32(e.Width)/scale < 940
+		changed := compact != v.compact
+		v.compact = compact
 		u := v.ui
-		if v.window != nil && (changed && (u.editor == "import" || u.editor == "" && u.detail == "" &&
-			(u.page == "home" || u.page == "data")) || routingChanged && u.page == "config" && u.editor == "" && u.detail == "") {
+		if v.window != nil && changed && (u.editor == "import" || u.editor == "" && u.detail == "" && u.page == "data") {
 			v.render()
 		}
 	}

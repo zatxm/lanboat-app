@@ -154,3 +154,6 @@ func openExternal(url string) error {
 	}
 	return nil
 }
+
+// iOS has no Back button.
+var backgroundHandler func()

@@ -30,23 +30,23 @@ On iOS 15 or later, import and select a WireGuard node, connect in **Global** mo
 
 ## Connect
 
-1. On **Home**, select **Import** to paste node links or a subscription URL, or to upload a configuration file. Use **Add** to enter a node manually.
-2. Select a node and choose a **Proxy mode**. **Rules** uses your routing configuration. **Global** sends traffic through the selected node.
+1. On **Home**, open **More** at the top right and select **Import** to paste node links or a subscription URL, or to upload a configuration file. Use **Create** to enter a node manually.
+2. Select a node and choose a **Proxy** mode. **Rules** uses your routing configuration. **Global** sends traffic through the selected node.
 3. Turn on **Connect**. For apps that use a local proxy, use the address and port shown in **Settings → Proxy**.
 
-Use **Latency test** to compare nodes. The automatic selection button in each node group toggles automatic selection for that group. When connecting, Lanboat tests the group containing the selected node and uses its fastest available node if auto select is on. Turning it on for the connected group runs a test immediately. On desktop, **Global + TUN** routes system TCP and UDP traffic through Lanboat. Use a platform installer and approve the system prompt when prompted. On Linux, this mode also requires a TUN device, `ip`, and `pkexec`.
+Use **Latency test** to compare nodes. Choose **Auto select** from a node group’s **More** menu to toggle automatic selection for that group. A lightning icon marks groups with it turned on. The **More** menus of groups and nodes also hold edit, copy, share and delete. When connecting, Lanboat tests the group containing the selected node and uses its fastest available node if auto select is on. Turning it on for the connected group runs a test immediately. On desktop, **Global + TUN** routes system TCP and UDP traffic through Lanboat. Use a platform installer and approve the system prompt when prompted. On Linux, this mode also requires a TUN device, `ip`, and `pkexec`.
 
 ## Routing, DNS, and logs
 
 - In **Settings → Proxy**, you can allow LAN devices to connect, require a username and password, or configure an upstream proxy.
 - Open **Routing rules** in **Settings** to choose a routing configuration, manage custom rules, and adjust the region or update schedule. Subscription rules apply to the nodes from that subscription.
-- Open **DNS settings** to change resolvers, run a query, or open the DNS leak test.
+- Open **DNS settings** to change resolvers, run a query, or open the DNS leak test. Without a DNS core, as on phones, the leak test opens the web check directly.
 - In **Data**, turn on proxy or DNS logging and set an automatic cleanup interval. Proxy logs record each connection when it ends, with its destination, matched rule, outbound node, duration, and upload/download traffic; rejected or failed connections are recorded immediately, and plaintext HTTP requests also record the URL and method. HTTPS remains encrypted, so logs show the connection target for encrypted requests. The **App logs** tab shows Lanboat's own events, such as connecting, disconnecting, updates, and errors.
 
 ## Back up and find your data
 
-Choose **Back up now** in **Settings → Backups** to save the entire app configuration. Lanboat holds up to three backups. Delete one before creating another. Restoring also brings back the proxy mode, LAN sharing and credentials, upstream proxy, TCP/UDP preferences, speed and latency test settings, and logging preferences. When a rule database is installed, the backup includes it in a compressed archive. Use **Download backup** on a saved backup to move it to another computer. On that computer, choose **Import backup** and confirm to replace the current settings. Log history, caches, and live connections are excluded. Use Export nodes on Home to transfer just nodes and subscriptions. Backups may contain proxy credentials. If a node refers to an external certificate by path, copy that file to the corresponding path on the new device.
+Choose **Back up now** in **Settings → Backups** to save the entire app configuration. Lanboat holds up to three backups. Delete one before creating another. Restoring also brings back the proxy mode, LAN sharing and credentials, upstream proxy, TCP/UDP preferences, speed and latency test settings, and logging preferences. When a rule database is installed, the backup includes it in a compressed archive. Use **Download backup** on a saved backup to move it to another computer. On that computer, choose **Import backup** and confirm to replace the current settings. Log history, caches, and live connections are excluded. Use **Export nodes** in the Home **More** menu to transfer just nodes and subscriptions. Backups may contain proxy credentials. If a node refers to an external certificate by path, copy that file to the corresponding path on the new device.
 
-Use **Settings → About** to open the data folder. The default is `~/.lanboat` on Linux and macOS. Windows uses the folder chosen during installation, defaulting to `%USERPROFILE%\.lanboat`. Uninstalling the app keeps this folder.
+The data folder defaults to `~/.lanboat` on Linux and macOS. Windows uses the folder chosen during installation, defaulting to `%USERPROFILE%\.lanboat`. Uninstalling the app keeps this folder.
 
 [Third-party notices](THIRD_PARTY.md)

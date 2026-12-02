@@ -144,3 +144,22 @@ func TestNativeWindowAsyncAndPagination(t *testing.T) {
 		t.Fatal("one-page logs show pagination")
 	}
 }
+
+func TestHasClassMatchesWholeNames(t *testing.T) {
+	for _, tc := range []struct {
+		classes, name string
+		want          bool
+	}{
+		{"button icon-only icon-more", "icon-more", true},
+		{"button icon-only", "icon", false},
+		{"node-row home-node-row", "node-row", true},
+		{"home-node-row", "node-row", false},
+		{"wrap", "wrap", true},
+		{"", "wrap", false},
+		{"wrap", "", false},
+	} {
+		if got := hasClass(tc.classes, tc.name); got != tc.want {
+			t.Errorf("hasClass(%q, %q) = %v", tc.classes, tc.name, got)
+		}
+	}
+}

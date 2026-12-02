@@ -85,7 +85,7 @@ func (v *nativeView) networkLogPage() {
 	v.pack(v.body, v.box("", true, 10, false, tab("proxy", "代理日志"), tab("dns", "DNS日志"), tab("app", "应用日志"), v.spacer(), refresh, v.button("清空日志", "link icon-only icon-delete", false, false, u.confirmClearLogs)))
 	v.logContainer = v.box("", false, 0, false)
 	v.listViewport(v.logContainer)
-	v.logPager = v.box("", true, 8, false)
+	v.logPager = v.box("", false, 0, false)
 	v.pack(v.body, v.logPager)
 	v.refreshNetworkLogs()
 }
@@ -167,9 +167,9 @@ func (v *nativeView) refreshNetworkLogs() {
 		if e.Kind == "dns" {
 			target = strings.TrimSuffix(e.Domain, ".")
 		}
-		lines := []*widget{v.dataLabel(target, "node-name node-title"), v.dataLabel(logTime(e.Time)+"  ·  "+u.trafficSummary(e), "help node-title")}
+		lines := []*widget{v.dataLabel(target, "node-name node-title wrap"), v.dataLabel(logTime(e.Time)+"  ·  "+u.trafficSummary(e), "help node-title wrap")}
 		if e.Error != "" {
-			lines = append(lines, v.dataLabel(e.Error, "log-error node-title"))
+			lines = append(lines, v.dataLabel(e.Error, "log-error node-title wrap"))
 		}
 		row := v.box("node-row", true, 10, false, v.box("", false, 6, true, lines...), v.button("日志详情", "link icon-only icon-info", false, false, func() { u.popup = &popup{kind: "network-log", title: "日志详情", networkLog: &e}; u.notify() }))
 		v.pack(v.logContainer, row)
@@ -208,7 +208,7 @@ func (v *nativeView) refreshAppLogs() {
 		}
 		level := v.dataLabel(strings.ToUpper(e.Level), "log-level level-"+e.Level)
 		head := v.box("", true, 10, false, level, v.dataLabel(logTime(e.Time), "help"))
-		v.pack(v.logContainer, v.box("node-row", false, 6, false, head, v.dataLabel(e.Message, "log-message")))
+		v.pack(v.logContainer, v.box("node-row", false, 6, false, head, v.dataLabel(e.Message, "log-message wrap")))
 	}
 	if len(logs) == 0 {
 		v.pack(v.logContainer, v.box("empty", false, 0, false, v.label("暂无日志", "help")))
@@ -220,7 +220,7 @@ func (v *nativeView) networkLogDetail(box *widget, e *traffic.Entry) {
 	fields := v.box("", false, 14, false)
 	row := func(title, value string) {
 		if value != "" {
-			v.pack(fields, v.box("", false, 5, false, v.label(title, "field-label"), v.dataLabel(value, "node-name")))
+			v.pack(fields, v.box("", false, 5, false, v.label(title, "field-label"), v.dataLabel(value, "node-name wrap")))
 		}
 	}
 	row("时间", e.Time)
