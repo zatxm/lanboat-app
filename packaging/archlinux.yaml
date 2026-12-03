@@ -1,6 +1,8 @@
 name: lanboat
 arch: ${ARCH}
 version: ${LANBOAT_VERSION}
+# Calendar versions contain leading zeros that the default SemVer parser drops.
+version_schema: none
 release: "1"
 description: Lightweight multiprotocol desktop proxy client
 homepage: https://github.com/zatxm/lanboat-app
