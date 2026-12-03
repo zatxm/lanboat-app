@@ -771,6 +771,7 @@
   "正在连接的节点不能修改或删除": "The connected node cannot be edited or deleted",
   "设置应用失败，原连接恢复失败，请重新连接": "Could not apply settings or restore the previous connection. Reconnect to continue.",
   "关闭提示": "Dismiss notification",
+  "关闭弹窗": "Close dialog",
   "新增规则配置": "New rule configuration",
   "修改端口": "Edit port",
   "修改本地代理端口": "Edit local proxy port",

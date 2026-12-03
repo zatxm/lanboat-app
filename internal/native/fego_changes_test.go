@@ -195,22 +195,21 @@ func TestHomeSearchRespondsToIconAndExportNoticeWraps(t *testing.T) {
 	}
 
 	path := "/tmp/" + strings.Repeat("very-long-directory/", 15) + "nodes.json"
-	u.notice = "已导出到：\n" + path
+	message := "已导出到：\n" + path
+	u.notice = message
 	v.refresh()
 	v.tester.Step()
-	var lines int
 	for _, w := range v.widgets {
-		if w.kind != "label" || w.classes != "node-name" || !w.raw {
+		if w.kind != "label" || w.text != message {
 			continue
 		}
-		lines++
-		if w.pointer.Bounds().W > v.popupRoot.pointer.Bounds().W-30 {
-			t.Fatal("line extends beyond the dialog", w.text)
+		text, panel := w.pointer.Bounds(), v.popupRoot.pointer.Bounds()
+		if text.H < 60 || text.X+text.W > panel.X+panel.W-18 {
+			t.Fatalf("export path should wrap inside the dialog: text=%v panel=%v", text, panel)
 		}
+		return
 	}
-	if lines < 3 {
-		t.Fatal("long export path was not wrapped")
-	}
+	t.Fatal("missing export notice")
 }
 
 func TestConnectionTimerDisplayAndBackupLimit(t *testing.T) {

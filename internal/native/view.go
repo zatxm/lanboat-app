@@ -394,7 +394,9 @@ func (v *nativeView) refresh() {
 			disabled = disabled || u.backingUp || c.widget == v.backupCreate && len(u.state.Backups) >= desktop.MaxBackups
 		}
 		disabled = disabled || c.widget.id == u.logControl || checkingUpdate && c.widget == v.updateCheck
-		c.widget.setEnabled(!u.busy && !disabled && !(u.editor == "node" && u.nodeLocked(u.draft.ID) && c.widget != v.back && !strings.Contains(c.widget.classes, "banner-close")))
+		canDismiss := hasClass(c.widget.classes, "banner-close") || hasClass(c.widget.classes, "dialog-dismiss")
+		locked := u.editor == "node" && u.nodeLocked(u.draft.ID) && c.widget != v.back && !canDismiss
+		c.widget.setEnabled(!u.busy && !disabled && !locked)
 	}
 	for _, w := range v.nav {
 		w.setEnabled(!u.busy)

@@ -202,6 +202,8 @@ func (w *widget) style() {
 		size := float32(34)
 		if is("compact-icon") {
 			size = 28
+		} else if is("dialog-dismiss") && w.view.mobile {
+			size = 44
 		}
 		e.Size(size, size).Justify(ui.Center).Background(ui.Color{})
 		switch {

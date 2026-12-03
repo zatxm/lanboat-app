@@ -1,14 +1,14 @@
 package native
 
 import (
-	"github.com/zatxm/fego/v26/ui"
-	"github.com/zatxm/lanboat-app/internal/appmeta"
-	"github.com/zatxm/lanboat-app/internal/routing"
-	"github.com/zatxm/lanboat-app/internal/traffic"
 	"runtime"
 	"strings"
 
 	qrcode "github.com/skip2/go-qrcode"
+	"github.com/zatxm/fego/v26/ui"
+	"github.com/zatxm/lanboat-app/internal/appmeta"
+	"github.com/zatxm/lanboat-app/internal/routing"
+	"github.com/zatxm/lanboat-app/internal/traffic"
 )
 
 type popup struct {
@@ -146,26 +146,16 @@ func (v *nativeView) syncPopup() {
 			if p.kind != "share" {
 				title = p.title
 			}
-			var header *widget
-			if p.kind == "message" {
-				header = v.label(title, "dialog-title")
-			} else {
-				header = v.box("", true, 12, false, v.label(title, "dialog-title"), v.spacer(), v.button("关闭", "link icon-only icon-close", false, false, u.closePopup))
-			}
+			close := v.button("关闭弹窗", "link icon-only icon-close dialog-dismiss", false, false, u.closePopup)
+			header := v.box("", true, 12, false, v.label(title, "dialog-title"), v.spacer(), close)
 			box := v.box("", false, 14, false)
-			v.popupRoot = v.dialogPanel(header, box)
-			v.popupRoot.event = func(event, value string) { u.closePopup() }
+			var footer *widget
 			width, height := 600, 580
 			if p.kind == "message" {
-				lines := strings.Split(wrapDialogText(v.translate(p.link), 50), "\n")
-				width, height = 520, min(480, max(165, 116+22*len(lines)))
-				content := v.create("scroll", props{expand: true})
-				message := v.box("", false, 3, false)
-				for _, line := range lines {
-					v.pack(message, v.dataLabel(line, "node-name"))
-				}
-				v.pack(content, message)
-				v.pack(box, content, v.box("", true, 10, false, v.spacer(), v.button("确认", "primary icon-check", false, false, u.closePopup)))
+				width, height = 520, 0
+				v.pack(box, v.dataLabel(v.translate(p.link), "node-name"))
+				footer = v.box("", true, 10, false, v.button("确认", "primary icon-check dialog-dismiss", false, false, u.closePopup))
+				footer.pointer.Justify(ui.End)
 			} else if p.kind == "confirm" {
 				width, height = 500, 280
 				d := p.deletion
@@ -287,6 +277,7 @@ func (v *nativeView) syncPopup() {
 				v.pack(box, v.box("", true, 8, false, v.label("链接地址", "field-label"), v.spacer(), copied),
 					v.box("", true, 8, false, link, copyLink))
 			}
+			v.popupRoot = v.dialogPanel(header, box, footer)
 			openNativeDialog(v.popupRoot, width, height)
 		}
 	}
@@ -298,7 +289,7 @@ func (v *nativeView) syncPopup() {
 
 // dialogPanel lays out a popup as a Fego dialog, a title row above a body, so
 // Fego fits its text to narrow screens and scrolls a body that is too tall.
-func (v *nativeView) dialogPanel(header, body *widget) *widget {
+func (v *nativeView) dialogPanel(header, body, footer *widget) *widget {
 	panel := v.create("box", props{classes: "dialog-surface"})
 	panel.pointer = ui.Dialog("", ui.Box()).Children(header.pointer, body.pointer)
 	panel.content = panel.pointer
@@ -309,5 +300,9 @@ func (v *nativeView) dialogPanel(header, body *widget) *widget {
 	panel.pointer.Padding(18, 0, 18, 18)
 	header.pointer.Padding(0, 18, 0, 0)
 	body.pointer.Padding(0, 18, 0, 0)
+	if footer != nil {
+		footer.pointer.Padding(0, 18, 0, 0)
+		v.pack(panel, footer)
+	}
 	return panel
 }
