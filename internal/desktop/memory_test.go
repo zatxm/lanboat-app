@@ -1,3 +1,5 @@
+//go:build linux
+
 package desktop
 
 import (
@@ -29,6 +31,9 @@ func TestProportionalBytesUsesPss(t *testing.T) {
 }
 
 func TestMemoryFindsThreadChildrenAndGrandchildren(t *testing.T) {
+	if got := ProcessMemory(0); got.RSS != 0 || got.Processes != 0 {
+		t.Fatal("invalid PID reported memory", got)
+	}
 	pidfile := filepath.Join(t.TempDir(), "child.pid")
 	started := make(chan *exec.Cmd)
 	release := make(chan struct{})
@@ -73,7 +78,7 @@ func TestMemoryFindsThreadChildrenAndGrandchildren(t *testing.T) {
 	}
 	memory := ProcessMemory(os.Getpid())
 	childMemory := ProcessMemory(cmd.Process.Pid)
-	if memory.Processes < 3 || childMemory.Processes != 2 || memory.RSS < childMemory.RSS {
+	if memory.Processes < 3 || childMemory.Processes != 2 || childMemory.RSS <= 0 || memory.RSS < childMemory.RSS {
 		t.Fatalf("missed process: parent=%+v child=%+v", memory, childMemory)
 	}
 }

@@ -58,6 +58,8 @@ func (u *UI) closePopup() {
 	}
 }
 
+const showAboutMemory = runtime.GOOS != "windows"
+
 // memoryTooltip names the metric shown in the About dialog.
 var memoryTooltip = func() string {
 	if runtime.GOOS == "android" {
@@ -135,7 +137,7 @@ func (v *nativeView) syncPopup() {
 			v.popupError = nil
 		}
 		v.popupShown = u.popup
-		u.memoryVisible.Store(u.popup != nil && u.popup.kind == "about")
+		u.memoryVisible.Store(showAboutMemory && u.popup != nil && u.popup.kind == "about")
 		if u.popup == nil {
 			v.doc.CloseDialog()
 		} else {
@@ -187,7 +189,6 @@ func (v *nativeView) syncPopup() {
 						v.button("稍后", "secondary", false, false, u.closePopup),
 						v.button("更新", "primary icon-external", false, false, func() { u.openExternal(p.link) })))
 			} else if p.kind == "about" {
-				u.status.Memory = u.backend.MemoryUsage()
 				width, height = 480, 0
 				keyWidth := float32(110)
 				if v.mobile {
@@ -203,10 +204,13 @@ func (v *nativeView) syncPopup() {
 				row("版本号", v.dataLabel(appmeta.Version, "node-name"), v.updateCheck, v.spacer())
 				row("Golang版本", v.dataLabel(runtime.Version(), "node-name wrap"))
 				row(toolkitName+"版本", v.dataLabel(toolkitVersion(), "node-name wrap"))
-				memory := v.dataLabel(formatBytes(u.status.Memory.RSS), "node-name wrap")
-				memory.update = func() { memory.setText(formatBytes(u.status.Memory.RSS)) }
-				memory.setTooltip(memoryTooltip)
-				row("内存", memory)
+				if showAboutMemory {
+					u.status.Memory = u.backend.MemoryUsage()
+					memory := v.dataLabel(formatBytes(u.status.Memory.RSS), "node-name wrap")
+					memory.update = func() { memory.setText(formatBytes(u.status.Memory.RSS)) }
+					memory.setTooltip(memoryTooltip)
+					row("内存", memory)
+				}
 			} else if p.kind == "routing-group" {
 				width, height = 560, 0
 				v.routingGroupFields(box)

@@ -1,9 +1,12 @@
 package ruledata
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"compress/zlib"
 	"encoding/binary"
+	"errors"
 	"io"
 	"net/netip"
 	"os"
@@ -21,6 +24,16 @@ type countryRanges struct {
 }
 type CountryIndex struct{ sets []countryRanges }
 
+var errEmptyCountryIndex = errors.New("no country rule sets")
+
+func countryRuleCode(name string) string {
+	code, ok := strings.CutSuffix(name, ".srs")
+	if ok && len(code) == 2 && ValidRegion(code) {
+		return code
+	}
+	return ""
+}
+
 func LoadCountries(dir string) (CountryIndex, error) {
 	var index CountryIndex
 	files, err := os.ReadDir(filepath.Join(dir, "srs", "geoip"))
@@ -28,8 +41,8 @@ func LoadCountries(dir string) (CountryIndex, error) {
 		return index, err
 	}
 	for _, f := range files {
-		code, ok := strings.CutSuffix(f.Name(), ".srs")
-		if !ok || len(code) != 2 || !ValidRegion(code) {
+		code := countryRuleCode(f.Name())
+		if code == "" {
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(dir, "srs", "geoip", f.Name()))
@@ -39,6 +52,42 @@ func LoadCountries(dir string) (CountryIndex, error) {
 		if set, ok := readCountry(code, data); ok {
 			index.sets = append(index.sets, set)
 		}
+	}
+	if len(index.sets) == 0 {
+		return index, errEmptyCountryIndex
+	}
+	return index, nil
+}
+
+func LoadBundledCountries() (CountryIndex, error) {
+	z, err := gzip.NewReader(strings.NewReader(initial))
+	if err != nil {
+		return CountryIndex{}, err
+	}
+	defer z.Close()
+	archive := tar.NewReader(z)
+	var index CountryIndex
+	for {
+		entry, err := archive.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return CountryIndex{}, err
+		}
+		name, ok := strings.CutPrefix(strings.TrimPrefix(entry.Name, "./"), "srs/geoip/")
+		if code := countryRuleCode(name); ok && code != "" {
+			data, err := io.ReadAll(archive)
+			if err != nil {
+				return CountryIndex{}, err
+			}
+			if set, ok := readCountry(code, data); ok {
+				index.sets = append(index.sets, set)
+			}
+		}
+	}
+	if len(index.sets) == 0 {
+		return index, errEmptyCountryIndex
 	}
 	return index, nil
 }

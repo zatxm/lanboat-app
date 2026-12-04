@@ -31,6 +31,7 @@ import (
 
 type App struct {
 	ruleUpdateMu     sync.Mutex
+	flagMu           sync.Mutex
 	flagGeneration   string
 	flagIndex        ruledata.CountryIndex
 	connectionMu     sync.Mutex
@@ -299,6 +300,7 @@ func (a *App) SaveNode(n profile.Node) error {
 	c := a.config
 	c.Nodes = append([]profile.Node{}, c.Nodes...)
 	index := -1
+	addressChanged := false
 	if n.ID == "" {
 		n.ID = profile.ID()
 	} else {
@@ -310,7 +312,10 @@ func (a *App) SaveNode(n profile.Node) error {
 				}
 				index = i
 				n.Source = old.Source
-				if n.Flag == "" && n.Server == old.Server {
+				addressChanged = n.Server != old.Server
+				if addressChanged {
+					n.Flag = ""
+				} else if profile.NodeFlagCountry(n.Flag) == "" {
 					n.Flag = old.Flag
 				}
 				if n.Password == "" && n.Kind() == old.Kind() {
@@ -343,7 +348,17 @@ func (a *App) SaveNode(n profile.Node) error {
 	if err := n.Validate(); err != nil {
 		return err
 	}
-	n.FillFlagFromName()
+	if profile.NodeFlagCountry(n.Flag) == "" {
+		n.Flag = ""
+		if !addressChanged {
+			n.FillFlagFromName()
+		}
+		if n.Flag == "" {
+			a.mu.Unlock()
+			n.Flag = a.resolveNodeFlag(n.Server)
+			a.mu.Lock()
+		}
+	}
 	if index >= 0 {
 		c.Nodes[index] = n
 	} else {

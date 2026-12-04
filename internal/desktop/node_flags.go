@@ -13,10 +13,24 @@ import (
 	"github.com/zatxm/lanboat-app/internal/ruledata"
 )
 
-func (a *App) ResolveNodeFlag(host string) string {
-	nodes := [...]profile.Node{{Server: host}}
-	a.fillNodeFlags(nodes[:])
-	return nodes[0].Flag
+func (a *App) resolveNodeFlag(host string) string {
+	addr, err := netip.ParseAddr(host)
+	ips := []netip.Addr{addr}
+	if err != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		ips, _ = net.DefaultResolver.LookupNetIP(ctx, "ip", strings.TrimSuffix(host, "."))
+	}
+	for _, ip := range ips {
+		if ip = ip.Unmap(); ip.IsGlobalUnicast() && !ip.IsPrivate() {
+			index, err := a.countryIndex()
+			if err == nil {
+				return profile.CountryFlag(firstCountry(index, ips))
+			}
+			break
+		}
+	}
+	return ""
 }
 
 // Fill flags during an explicit save or import, within one DNS time budget.
@@ -46,7 +60,7 @@ func (a *App) fillNodeFlags(groups ...[]profile.Node) {
 	if len(hosts) == 0 {
 		return
 	}
-	index, err := a.CountryIndex()
+	index, err := a.countryIndex()
 	if err != nil {
 		return
 	}
@@ -88,6 +102,10 @@ func (a *App) fillNodeFlags(groups ...[]profile.Node) {
 
 func lookupHostCountry(ctx context.Context, index ruledata.CountryIndex, host string) string {
 	ips, _ := net.DefaultResolver.LookupNetIP(ctx, "ip", strings.TrimSuffix(host, "."))
+	return firstCountry(index, ips)
+}
+
+func firstCountry(index ruledata.CountryIndex, ips []netip.Addr) string {
 	for _, ip := range ips {
 		if code := index.Country(ip); code != "" {
 			return code

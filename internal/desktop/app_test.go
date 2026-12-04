@@ -180,17 +180,6 @@ func TestMixedBase64SubscriptionSecrets(t *testing.T) {
 	}
 }
 
-func TestMemoryIncludesChildren(t *testing.T) {
-	m := ProcessMemory(0)
-	if m.RSS != 0 {
-		t.Fatal("invented process tree")
-	}
-	m = ProcessMemory(1)
-	if m.RSS <= 0 || m.Processes < 1 {
-		t.Fatal("could not read process memory")
-	}
-}
-
 func TestLogRingBounded(t *testing.T) {
 	logger, logs, closeLog := NewLogger(t.TempDir())
 	defer closeLog()

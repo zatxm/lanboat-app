@@ -117,26 +117,26 @@ func (a *App) RunRuleUpdates(done <-chan struct{}) {
 	}
 }
 
-func (a *App) CountryIndex() (ruledata.CountryIndex, error) {
-	// Flag lookup must not hold a node save behind a download or backup.
-	if !a.ruleUpdateMu.TryLock() {
-		return ruledata.CountryIndex{}, fmt.Errorf("rule data is busy")
+func (a *App) countryIndex() (ruledata.CountryIndex, error) {
+	a.flagMu.Lock()
+	defer a.flagMu.Unlock()
+	// The active rules directory is immutable while an update downloads its replacement.
+	if dir, err := ruledata.Current(a.ruleDataDir()); err == nil {
+		if dir == a.flagGeneration {
+			return a.flagIndex, nil
+		}
+		if index, err := ruledata.LoadCountries(dir); err == nil {
+			a.flagGeneration, a.flagIndex = dir, index
+			return index, nil
+		}
 	}
-	defer a.ruleUpdateMu.Unlock()
-	root := a.ruleDataDir()
-	if err := ruledata.Ensure(root); err != nil {
-		return ruledata.CountryIndex{}, err
-	}
-	dir, err := ruledata.Current(root)
-	if err != nil {
-		return ruledata.CountryIndex{}, err
-	}
-	if dir == a.flagGeneration {
+	const bundled = "bundled"
+	if a.flagGeneration == bundled {
 		return a.flagIndex, nil
 	}
-	index, err := ruledata.LoadCountries(dir)
+	index, err := ruledata.LoadBundledCountries()
 	if err == nil {
-		a.flagGeneration, a.flagIndex = dir, index
+		a.flagGeneration, a.flagIndex = bundled, index
 	}
 	return index, err
 }

@@ -40,7 +40,6 @@ type deletion struct {
 	run            func()
 }
 type UI struct {
-	flagsEnabled                       bool
 	networkQuery                       atomic.Value
 	networkPolling                     atomic.Bool
 	appLogPolling                      atomic.Bool
@@ -516,16 +515,7 @@ func (u *UI) saveEditor() {
 			}
 			n.SetOption(spec.Key, v)
 		}
-		if n.Server != u.draft.Server || profile.NodeFlagCountry(n.Flag) == "" {
-			n.Flag = ""
-		}
-		lookupFlag := u.flagsEnabled && n.Flag == ""
-		fn = func() error {
-			if lookupFlag {
-				n.Flag = u.backend.ResolveNodeFlag(n.Server)
-			}
-			return u.backend.SaveNode(n)
-		}
+		fn = func() error { return u.backend.SaveNode(n) }
 	case "dns-settings":
 		u.saveDNS()
 		return

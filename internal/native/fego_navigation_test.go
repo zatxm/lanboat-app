@@ -154,7 +154,6 @@ func TestFegoHomeUsesViewport(t *testing.T) {
 
 func TestFegoHomeDisplaysOnlySavedNodeFlags(t *testing.T) {
 	u := testUI(t)
-	u.flagsEnabled = true
 	u.state.Config.Nodes = []profile.Node{
 		{ID: "saved", Name: "Tokyo", Server: "8.8.8.8", Flag: "🇯🇵", Type: "trojan"},
 		{ID: "missing", Name: "🇭🇰 Hong Kong", Server: "8.8.8.8", Type: "trojan"},
@@ -186,7 +185,6 @@ func TestFegoHomeDisplaysOnlySavedNodeFlags(t *testing.T) {
 
 func TestNodeEditorSavesFlagWhenAddressChanges(t *testing.T) {
 	u := testUI(t)
-	u.flagsEnabled = true
 	u.editNode(profile.Node{})
 	u.field("name").SetText("Test node")
 	u.field("server").SetText("8.8.8.8")
@@ -200,11 +198,11 @@ func TestNodeEditorSavesFlagWhenAddressChanges(t *testing.T) {
 	}
 
 	u.editNode(u.state.Config.Nodes[0])
-	u.field("name").SetText("Renamed node")
+	u.field("name").SetText("🇺🇸 Renamed node")
 	u.saveEditor()
 	waitJob(t, u)
 	stored, err = profile.Load(path)
-	if err != nil || stored.Nodes[0].Name != "Renamed node" || stored.Nodes[0].Flag != "🇺🇸" {
+	if err != nil || stored.Nodes[0].Name != "🇺🇸 Renamed node" || stored.Nodes[0].Flag != "🇺🇸" {
 		t.Fatalf("remark edit did not preserve the flag: %v (%s)", err, u.err)
 	}
 

@@ -48,8 +48,9 @@ func TestNativeWindowSettingsRevision(t *testing.T) {
 	}
 	button("关于").click()
 	pump()
-	if !u.memoryVisible.Load() {
-		t.Fatal("memory sampling not enabled in About")
+	wantMemory := runtime.GOOS != "windows"
+	if u.memoryVisible.Load() != wantMemory {
+		t.Fatal("unexpected memory sampling policy in About")
 	}
 	found := false
 	for _, w := range v.widgets {
@@ -57,8 +58,8 @@ func TestNativeWindowSettingsRevision(t *testing.T) {
 			found = true
 		}
 	}
-	if !found {
-		t.Fatal("About lacks memory")
+	if found != wantMemory {
+		t.Fatal("unexpected memory row in About")
 	}
 	u.status.Memory.RSS = 123456789
 	v.refresh()
@@ -68,8 +69,8 @@ func TestNativeWindowSettingsRevision(t *testing.T) {
 			found = true
 		}
 	}
-	if !found {
-		t.Fatal("About memory did not update")
+	if found != wantMemory {
+		t.Fatal("unexpected memory value in About")
 	}
 	var versionX, goX int
 	for _, w := range v.widgets {

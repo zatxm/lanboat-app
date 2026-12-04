@@ -175,7 +175,6 @@ func Run(backend *desktop.App, logger *zap.Logger) error {
 	fegoApp = fego.NewAppWithOptions(fego.AppOptions{ID: appID, Name: appmeta.Name, Icon: windowIcon})
 	idleQueued.Store(false)
 	u := newUI(backend, requestIdle)
-	u.flagsEnabled = true
 	v, err := newView(u)
 	if err != nil {
 		return err
