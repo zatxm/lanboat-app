@@ -7,16 +7,23 @@ release: "1"
 description: Lightweight multiprotocol desktop proxy client
 homepage: https://github.com/zatxm/lanboat-app
 license: GPL-3.0-or-later
-depends:
-  - libx11
-  - zenity
-  - xdg-utils
-  - iproute2
-  - polkit
-  - util-linux
-recommends:
-  - 'noto-fonts-cjk: Chinese, Japanese, and Korean fonts'
-  - 'xorg-xwayland: X11 compatibility on Wayland desktops'
+rpm:
+  compression: xz
+overrides:
+  rpm:
+    depends:
+      - (libX11 or libX11-6)
+      - zenity
+      - xdg-utils
+      - (iproute or iproute2)
+      - polkit
+      - util-linux
+      - /usr/bin/pkexec
+  archlinux:
+    depends: [libx11, zenity, xdg-utils, iproute2, polkit, util-linux]
+    recommends:
+      - 'noto-fonts-cjk: Chinese, Japanese, and Korean fonts'
+      - 'xorg-xwayland: X11 compatibility on Wayland desktops'
 contents:
   - src: build/bin/lanboat
     dst: /usr/bin/lanboat

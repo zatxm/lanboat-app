@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zatxm/fego/v26/ui"
 	"github.com/zatxm/lanboat-app/internal/profile"
 )
 
@@ -137,7 +138,9 @@ func TestNativeWindowRoutingLayout(t *testing.T) {
 	create := find("创建")
 	more := moreIn(v, "创建")
 	createBox, bodyBox := create.pointer.Bounds(), v.body.pointer.Bounds()
-	if labelBox.X != bodyBox.X || createBox.Y <= labelBox.Y+labelBox.H || !hasClass(create.classes, "icon-only") ||
+	summaryBox := summary.pointer.Bounds()
+	if summaryBox.X != bodyBox.X || labelBox.X <= summaryBox.X || createBox.X <= selectBox.X+selectBox.W ||
+		math.Abs(float64(createBox.Y+createBox.H/2-labelBox.Y-labelBox.H/2)) > 1 || !hasClass(create.classes, "icon-only") ||
 		!hasClass(find("设置").classes, "icon-only") || more == nil || strings.Join(more.menuLabels(), ",") != "测试规则,自定义规则,策略组" {
 		t.Fatal("routing toolbar action order or icon styling")
 	}
@@ -339,6 +342,51 @@ func TestNativeWindowRoutingLayout(t *testing.T) {
 	pumpUI()
 	if len(u.state.Config.Rules) != 0 {
 		t.Fatal("custom rule delete failed")
+	}
+}
+
+func TestPhoneRoutingToolbar(t *testing.T) {
+	u := testUI(t)
+	u.state.Config.Settings.Language = "en"
+	u.page = "config"
+	v := &nativeView{ui: u, widgets: map[int]*widget{}, nav: map[string]*widget{}, mobile: true, compact: true}
+	u.view = v
+	v.buildRoot()
+	v.tester = ui.NewDocumentTester(v.doc, 320, 680)
+	defer v.dispose()
+	v.render()
+	v.tester.Step()
+
+	var summary, region, settings, update, create *widget
+	for _, w := range v.widgets {
+		switch {
+		case hasClass(w.classes, "rule-update-summary"):
+			summary = w
+		case hasClass(w.classes, "region-select"):
+			region = w
+		case w.tooltip == "自动更新设置":
+			settings = w
+		case w.text == "立即更新":
+			update = w
+		case w.text == "创建":
+			create = w
+		}
+	}
+	more := moreIn(v, "创建")
+	if summary == nil || region == nil || settings == nil || update == nil || create == nil || more == nil {
+		t.Fatal("missing phone routing toolbar controls")
+	}
+	center := func(r ui.Rect) float32 { return r.Y + r.H/2 }
+	bounds := v.body.pointer.Bounds()
+	first := summary.pointer.Bounds()
+	for _, w := range []*widget{settings, update, create, more} {
+		r := w.pointer.Bounds()
+		if math.Abs(float64(center(r)-center(first))) > 1 || r.X < first.X || r.X+r.W > bounds.X+bounds.W+1 {
+			t.Fatalf("%q is outside the first toolbar row: %v within %v", w.text, r, bounds)
+		}
+	}
+	if update.pointer.Bounds().X >= create.pointer.Bounds().X || region.pointer.Bounds().Y <= first.Y+first.H {
+		t.Fatal("route update controls must precede the actions and region")
 	}
 }
 

@@ -140,12 +140,15 @@ func (v *nativeView) configPage() {
 			{"策略组", func() { u.openDetail("routing-groups") }},
 		}
 	})
-	if v.mobile {
-		v.pack(v.body, v.box("", true, 0, false, region, v.spacer()), v.box("", true, 0, false, updates, v.spacer()))
-	} else {
-		v.pack(v.body, v.box("", true, 16, false, region, updates, v.spacer()))
+	toolbar := v.box("", true, 8, false, updates)
+	if !v.mobile {
+		v.pack(toolbar, region)
 	}
-	v.pack(v.body, v.box("", true, 4, false, v.spacer(), add, more))
+	v.pack(toolbar, v.spacer(), add, more)
+	v.pack(v.body, toolbar)
+	if v.mobile {
+		v.pack(v.body, v.box("", true, 0, false, region, v.spacer()))
+	}
 	list := v.box("routing-files", false, 0, false)
 	start, end, pager := v.listRange("config-files", len(u.state.Config.Files))
 	for i := start; i < end; i++ {

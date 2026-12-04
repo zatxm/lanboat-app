@@ -38,6 +38,60 @@ func pageClicker(t *testing.T, v *nativeView) func(string) {
 	}
 }
 
+func TestPhonePaginationKeepsTwoRightAlignedRows(t *testing.T) {
+	u := testUI(t)
+	u.state.Config.Settings.Language = "en"
+	v, err := newView(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.mobile = true
+	selected := -1
+	bar := v.pageBar(120, 2000, 79999, func(page int) { selected = page })
+	tester := &ui.Tester{Document: ui.View(bar.pointer.FillWidth()), Width: 292, Height: 100, Scale: 1}
+	host := &pagerHost{Tester: tester}
+	tester.Document.Mount(host)
+	defer tester.Close()
+	tester.Send(fego.Event{Kind: fego.Resize})
+	tester.Step()
+	find := func(label string) fego.AccessNode {
+		t.Helper()
+		for _, node := range host.nodes {
+			if node.Label == label {
+				return node
+			}
+		}
+		t.Fatalf("missing %q", label)
+		return fego.AccessNode{}
+	}
+	first, last := find("First page"), find("Last page")
+	field, total := find("Page number"), find("/ 2000 · 79999 records")
+	if first.Bounds.Min.X < 0 || last.Bounds.Max.X != tester.Width || total.Bounds.Max.X != tester.Width ||
+		field.Bounds.Min.Y <= last.Bounds.Min.Y || field.Bounds.Max.X > total.Bounds.Min.X {
+		t.Fatalf("pagination must fit in two right-aligned rows: %v %v %v %v", first.Bounds, last.Bounds, field.Bounds, total.Bounds)
+	}
+	next := find("Next page").Bounds
+	p := next.Min.Add(next.Size().Div(2))
+	tester.Click(float32(p.X), float32(p.Y))
+	if selected != 121 {
+		t.Fatalf("Next page selected %d", selected)
+	}
+	p = field.Bounds.Min.Add(field.Bounds.Size().Div(2))
+	tester.Click(float32(p.X), float32(p.Y))
+	tester.Key("a", false, true)
+	tester.Type("2001")
+	tester.Key("Enter", false, false)
+	if selected != 121 {
+		t.Fatal("invalid page changed the selection")
+	}
+	tester.Key("a", false, true)
+	tester.Type("1900")
+	tester.Key("Enter", false, false)
+	if selected != 1899 {
+		t.Fatalf("jump selected %d", selected)
+	}
+}
+
 func (w *widget) click() { w.dispatch("click", "") }
 func (w *widget) edit(s string) {
 	if w.readonly {

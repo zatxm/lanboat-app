@@ -747,7 +747,7 @@ func (v *nativeView) rules() {
 			v.button(toggle, toggleStyle, true, false, func() { rules := slices.Clone(u.state.Config.Rules); rules[i].Disabled = !r.Disabled; save(rules) }),
 			v.button("编辑", "link icon-only icon-edit", true, false, func() { u.editCustomRule(r) }))
 		if v.mobile {
-			v.pack(row, v.ruleMenu(false, i == 0, i == len(u.state.Config.Rules)-1, move, remove))
+			v.pack(row, v.ruleMenu(i == 0, i == len(u.state.Config.Rules)-1, move, remove))
 		} else {
 			v.pack(row, v.button("上移", "link icon-only icon-up", true, i == 0, func() { move(-1) }), v.button("下移", "link icon-only icon-down", true, i == len(u.state.Config.Rules)-1, func() { move(1) }),
 				v.button("删除", "link icon-only icon-delete", true, false, remove))

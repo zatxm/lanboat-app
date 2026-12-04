@@ -480,7 +480,7 @@ func (w *widget) paintLineIcon(p *ui.Painter, icon string) {
 		ring(-6, 0, 2.2)
 		ring(6, -6, 2.2)
 		ring(6, 6, 2.2)
-	case "import", "export", "download", "upload", "up", "down":
+	case "import", "download", "upload", "up", "down":
 		dir := float32(1)
 		if icon == "upload" || icon == "up" {
 			dir = -1
@@ -522,10 +522,6 @@ func (w *widget) paintLineIcon(p *ui.Painter, icon string) {
 		for _, cx := range []float32{-5, 5} {
 			path(pair(cx-3, 3), pair(cx+3, 3), pair(cx+3, 8), pair(cx-3, 8), pair(cx-3, 3))
 		}
-	case "globe":
-		ring(0, 0, 7)
-		line(-6, 0, 6, 0)
-		arc(0, 0, 6, -1.6, 1.6)
 	case "language":
 		path(pair(-8, -7), pair(4, -7), pair(4, 2), pair(-3, 2), pair(-7, 5), pair(-7, 2), pair(-8, 2), pair(-8, -7))
 		path(pair(-6, 0), pair(-2, -5), pair(2, 0))

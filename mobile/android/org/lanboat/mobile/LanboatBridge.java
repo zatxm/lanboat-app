@@ -36,6 +36,7 @@ public final class LanboatBridge {
     private static native void init(String home, String zone, String language);
     static native boolean attached(long request, int fd);
     static native void revoked(long request);
+    static native void networkChanged(long request);
     private static native void fileResult(String path);
 
     public static boolean startRequest(long request) {

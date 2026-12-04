@@ -29,8 +29,9 @@ import (
 )
 
 type vpnRequest struct {
-	reply chan int
-	done  chan struct{}
+	reply   chan int
+	done    chan struct{}
+	changes chan struct{}
 }
 
 var androidVPN = struct {
@@ -66,11 +67,26 @@ func LanboatAndroidRevoked(id C.int64_t) {
 	}
 }
 
+//export LanboatAndroidNetworkChanged
+func LanboatAndroidNetworkChanged(id C.int64_t) {
+	androidVPN.Lock()
+	defer androidVPN.Unlock()
+	if r := androidVPN.pending[int64(id)]; r != nil {
+		select {
+		case r.changes <- struct{}{}:
+		default:
+		}
+	}
+}
+
 type androidDevice struct {
 	*os.File
 	closeOnce sync.Once
 	stop      func()
+	changes   <-chan struct{}
 }
+
+func (d *androidDevice) NetworkChanges() <-chan struct{} { return d.changes }
 
 func (d *androidDevice) Close() error {
 	d.closeOnce.Do(func() {
@@ -82,7 +98,7 @@ func (d *androidDevice) Close() error {
 
 func openAndroidTunnel(ctx context.Context) (corebackend.Tunnel, error) {
 	id := androidVPN.id.Add(1)
-	request := &vpnRequest{reply: make(chan int, 1), done: make(chan struct{})}
+	request := &vpnRequest{reply: make(chan int, 1), done: make(chan struct{}), changes: make(chan struct{}, 1)}
 	androidVPN.Lock()
 	androidVPN.pending[id] = request
 	androidVPN.Unlock()
@@ -112,7 +128,7 @@ func openAndroidTunnel(ctx context.Context) (corebackend.Tunnel, error) {
 			stop()
 			return corebackend.Tunnel{}, errors.New("未授权 Android VPN，或系统无法建立隧道")
 		}
-		device := &androidDevice{File: os.NewFile(uintptr(fd), "lanboat-tun"), stop: stop}
+		device := &androidDevice{File: os.NewFile(uintptr(fd), "lanboat-tun"), stop: stop, changes: request.changes}
 		// A nonzero mark enables the core's socket-protection callback.
 		return corebackend.Tunnel{
 			Device: device, Info: native.DesktopTUNInfo{Name: "android-vpn", Mark: 1}, Done: request.done,

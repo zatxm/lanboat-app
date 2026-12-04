@@ -13,9 +13,3 @@ if [[ $os == windows ]]; then gui_flags+=" -H=windowsgui"; fi
 go build -mod=readonly -trimpath -buildvcs=true -ldflags "$gui_flags" -o "$output" .
 go build -mod=readonly -trimpath -buildvcs=true -ldflags "$flags" -o "$directory/lanboat-core$suffix" ./cmd/lanboat-core
 go build -mod=readonly -trimpath -buildvcs=true -ldflags "$gui_flags" -o "$directory/lanboat-tun-worker$suffix" ./cmd/lanboat-tun-worker
-if [[ $os == windows ]]; then
-  for binary in "$output" "$directory/lanboat-core.exe" "$directory/lanboat-tun-worker.exe"; do
-    upx -9 -q "$binary"
-    upx -t -q "$binary"
-  done
-fi

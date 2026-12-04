@@ -42,13 +42,6 @@ jobs:
       - name: Test application
         if: matrix.platform == 'Linux' && matrix.arch == 'amd64'
         run: go test -mod=readonly ./...
-      - name: Install UPX
-        if: matrix.platform == 'Windows'
-        run: |
-          curl -fsSL --retry 3 https://github.com/upx/upx/releases/download/v5.3.0/upx-5.3.0-amd64_linux.tar.xz -o "$RUNNER_TEMP/upx.tar.xz"
-          echo '79cea8a50b6fa102d10c7b79a419cd77dead3cc2d78661de2dc5e5815dc505c1  '"$RUNNER_TEMP/upx.tar.xz" | sha256sum -c -
-          tar -xf "$RUNNER_TEMP/upx.tar.xz" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/upx-5.3.0-amd64_linux" >> "$GITHUB_PATH"
       - name: Build application
         env:
           PLATFORM: ${{ matrix.platform }}
@@ -101,23 +94,20 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y rpm
           chmod +x build/bin/Lanboat build/bin/lanboat-core build/bin/lanboat-tun-worker
           test "$(build/bin/Lanboat --version)" = "$LANBOAT_APP_VERSION"
           mv build/bin/Lanboat build/bin/lanboat
           LANBOAT_PACKAGE_PREBUILT=1 bash scripts/package-linux.sh
-          rpmbuild -bb --define "_topdir $RUNNER_TEMP/rpm" --define "app_root $PWD" --define "app_version $LANBOAT_VERSION" packaging/lanboat.spec
-          cp "$RUNNER_TEMP"/rpm/RPMS/*/*.rpm dist/
           case "$ARCH" in
-            amd64) nfpm_arch=x86_64; sha=2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7 ;;
-            arm64) nfpm_arch=arm64; sha=d4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c ;;
+            amd64) machine=x86_64; nfpm_arch=x86_64; sha=2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7 ;;
+            arm64) machine=aarch64; nfpm_arch=arm64; sha=d4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c ;;
           esac
           nfpm_archive="$RUNNER_TEMP/nfpm.tar.gz"
           curl -fsSL --retry 3 "https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_$nfpm_arch.tar.gz" -o "$nfpm_archive"
           echo "$sha  $nfpm_archive" | sha256sum -c -
           tar -xzf "$nfpm_archive" -C "$RUNNER_TEMP" nfpm
-          "$RUNNER_TEMP/nfpm" package --config packaging/archlinux.yaml --packager archlinux --target dist/
+          "$RUNNER_TEMP/nfpm" package --config packaging/linux/nfpm.yaml --packager rpm --target "dist/lanboat-$LANBOAT_VERSION-1.$machine.rpm"
+          "$RUNNER_TEMP/nfpm" package --config packaging/linux/nfpm.yaml --packager archlinux --target "dist/lanboat-$LANBOAT_VERSION-1-$machine.pkg.tar.zst"
       - name: Test Linux installers
         if: matrix.platform == 'Linux'
         env:
@@ -243,7 +233,7 @@ jobs:
               echo "Tag already exists. Publish a Release for that tag or choose a new version." >&2
               exit 1
             fi
-            gh release create "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --generate-notes
+            gh release create "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$version" --generate-notes
           else
             gh release upload "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           fi

@@ -42,7 +42,7 @@ Recommends: fonts-noto-cjk
 Description: Lanboat lightweight multiprotocol desktop client
  Native Fego desktop client installed in the invoking desktop user's .local.
 EOF
-  dpkg-deb --root-owner-group --build "$root" "dist/lanboat_${version}_${arch}.deb"
+  dpkg-deb --root-owner-group -Zxz -z9 --build "$root" "dist/lanboat_${version}_${arch}.deb"
 fi
 if [[ ${1:-} == --deb-only ]]; then
   deb="lanboat_${version}_${arch}.deb"

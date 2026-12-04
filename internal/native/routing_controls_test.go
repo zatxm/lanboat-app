@@ -45,13 +45,17 @@ func TestNativeWindowRoutingControls(t *testing.T) {
 	u.state.Config.Files[0].Content = rules.String()
 	u.openRoutingFile(u.state.Config.Files[0])
 	pump()
-	for _, c := range v.controls {
-		if c.widget.text == "添加" {
-			t.Fatal("default shows Add")
+	for _, w := range v.widgets {
+		switch w.text {
+		case "复制后编辑", "未匹配时", "添加", "停用", "启用", "编辑", "上移", "下移", "删除", "更多":
+			t.Fatalf("default rules expose %q", w.text)
+		}
+		if strings.HasPrefix(w.text, "默认配置为只读") {
+			t.Fatal("obsolete read-only help is visible")
 		}
 	}
-	if find("复制后编辑").expand || v.editorScroll == nil || v.scroll.scrollPosition(-1) != 0 {
-		t.Fatal("default toolbar or list scroll")
+	if v.inputs["routingFinal"] != nil || v.editorScroll == nil || v.scroll.scrollPosition(-1) != 0 {
+		t.Fatal("default rule controls or list scroll")
 	}
 	entries, _ := routing.Entries(u.state.Config.Files[0].Content)
 	rows := 0

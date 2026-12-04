@@ -518,6 +518,9 @@ func (w *widget) localize() {
 				// The caption is hidden, so the hint names the action.
 				tip = label
 			}
+			if w.icon == "more" {
+				tip = ""
+			}
 			w.pointer.Label(accessible).Tooltip(tip).Refresh()
 			return
 		}

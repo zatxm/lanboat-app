@@ -9,6 +9,7 @@ static jclass bridge;
 extern void LanboatHome(char *, char *, char *);
 extern int LanboatAndroidAttached(int64_t, int);
 extern void LanboatAndroidRevoked(int64_t);
+extern void LanboatAndroidNetworkChanged(int64_t);
 
 JNIEXPORT void JNICALL Java_org_lanboat_mobile_LanboatBridge_init(JNIEnv *env, jclass cls, jstring home, jstring zone, jstring language) {
     if (vm == NULL) {
@@ -34,6 +35,10 @@ JNIEXPORT jboolean JNICALL Java_org_lanboat_mobile_LanboatBridge_attached(JNIEnv
 
 JNIEXPORT void JNICALL Java_org_lanboat_mobile_LanboatBridge_revoked(JNIEnv *env, jclass cls, jlong id) {
     LanboatAndroidRevoked((int64_t)id);
+}
+
+JNIEXPORT void JNICALL Java_org_lanboat_mobile_LanboatBridge_networkChanged(JNIEnv *env, jclass cls, jlong id) {
+    LanboatAndroidNetworkChanged((int64_t)id);
 }
 
 static JNIEnv *getEnv(int *attached) {

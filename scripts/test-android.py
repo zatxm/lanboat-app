@@ -96,6 +96,13 @@ def main():
         target_port = page.server_address[1]
         forwarded = threading.Event()
 
+        def assert_forwarding(stage):
+            forwarded.clear()
+            response = adb("shell", r'printf "GET /smoke HTTP/1.1\r\nHost: fixture\r\nConnection: close\r\n\r\n"'
+                           f" | toybox nc -w 5 {TARGET} {target_port}")
+            if MARKER not in response or not forwarded.wait(5):
+                raise RuntimeError(f"HTTP did not traverse the SOCKS5 proxy {stage}")
+
         class Socks(socketserver.StreamRequestHandler):
             def handle(self):
                 self.connection.settimeout(5)
@@ -128,7 +135,6 @@ def main():
             adb("shell", "wm", "dismiss-keyguard")
             print(adb("install", "-r", args.apk).decode().strip(), flush=True)
             for mode in ("global", "rule"):
-                forwarded.clear()
                 adb("shell", "pm", "clear", APP)
                 data = {
                     "version": 1,
@@ -151,15 +157,14 @@ def main():
                     if button != "active":
                         adb("shell", "input", "tap", *button)
                 wait_for(vpn_active, "Android VPN did not connect")
-                response = adb("shell", r'printf "GET /smoke HTTP/1.1\r\nHost: fixture\r\nConnection: close\r\n\r\n"'
-                               f" | toybox nc -w 5 {TARGET} {target_port}")
-                if MARKER not in response or not forwarded.wait(5):
-                    raise RuntimeError("The HTTP response did not traverse the SOCKS5 proxy")
+                assert_forwarding("in the foreground")
                 read_device("shell", "am", "start", "-W", "-a", "android.settings.SETTINGS")
+                assert_forwarding("while Lanboat was in the background")
                 read_device("shell", "am", "start", "-W", "-n", ACTIVITY)
                 wait_for(content_repainted, "Android returned to a blank Lanboat window")
                 if not vpn_active():
                     raise RuntimeError("Android VPN disconnected while switching apps")
+                assert_forwarding("after returning to Lanboat")
                 if mode == "rule":
                     with open(args.screenshot, "wb") as image:
                         image.write(read_device("exec-out", "screencap", "-p"))

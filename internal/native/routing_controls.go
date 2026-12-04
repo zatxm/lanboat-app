@@ -220,28 +220,7 @@ func (v *nativeView) routingControlPage() {
 		return
 	}
 	readOnly := f.ID == "default"
-	toolbar := v.box("", true, 10, false, v.dataLabel(f.Name, "section-title wrap"))
-	if readOnly {
-		v.pack(toolbar, v.button("复制后编辑", "secondary icon-copy", true, false, func() {
-			ids := map[string]bool{}
-			for _, old := range u.state.Config.Files {
-				ids[old.ID] = true
-			}
-			u.submit(func() error { return u.backend.CopyConfigFile(f.ID) }, func() {
-				for _, next := range u.state.Config.Files {
-					if !ids[next.ID] {
-						u.fileID = next.ID
-						break
-					}
-				}
-				u.render()
-			})
-		}))
-	}
-	v.pack(v.body, toolbar)
-	if readOnly {
-		v.pack(v.body, v.label("默认配置为只读，请先复制后修改", "help wrap"))
-	}
+	v.pack(v.body, v.dataLabel(f.Name, "section-title wrap"))
 	entries, _ := routing.Entries(f.Content)
 	search := v.searchBox("routingSearch", "搜索规则", func() {
 		u.field("page.routing").SetText("0")
@@ -250,38 +229,36 @@ func (v *nativeView) routingControlPage() {
 		u.render()
 	})
 	search.setExpand(true)
-	final := v.selectWidget(p.Final, u.policyOptions(), false, func(action string) {
-		current, ok := u.routingFile()
-		if !ok {
-			return
-		}
-		content, err := routing.SetFinal(current.Content, action)
-		if err != nil {
-			u.err = err.Error()
-			u.notify()
-			return
-		}
-		u.savingSettings = true
-		u.submit(func() error { return u.backend.SaveConfigFile(current.ID, current.Name, content) }, func() {
-			for i := range u.state.Config.Files {
-				if u.state.Config.Files[i].ID == current.ID {
-					u.state.Config.Files[i].Content = content
-					break
-				}
+	bar := v.box("", true, 12, false, search)
+	if !readOnly {
+		final := v.selectWidget(p.Final, u.policyOptions(), false, func(action string) {
+			current, ok := u.routingFile()
+			if !ok {
+				return
 			}
+			content, err := routing.SetFinal(current.Content, action)
+			if err != nil {
+				u.err = err.Error()
+				u.notify()
+				return
+			}
+			u.savingSettings = true
+			u.submit(func() error { return u.backend.SaveConfigFile(current.ID, current.Name, content) }, func() {
+				for i := range u.state.Config.Files {
+					if u.state.Config.Files[i].ID == current.ID {
+						u.state.Config.Files[i].Content = content
+						break
+					}
+				}
+			})
 		})
-	})
-	final.setClasses("compact final-policy")
-	final.setTooltip("当流量没有匹配任何分流规则时，使用此策略。")
-	v.controls[len(v.controls)-1].disabled = readOnly
-	if !readOnly {
+		final.setClasses("compact final-policy")
+		final.setTooltip("当流量没有匹配任何分流规则时，使用此策略。")
 		v.inputs["routingFinal"] = final
+		add := v.button("添加", "link icon-only icon-add", true, false, func() { u.editRoutingRule(nil) })
+		v.pack(bar, v.box("", true, 6, false, v.label("未匹配时", "field-label tight-label"), final, add))
 	}
-	fallback := v.box("", true, 6, false, v.label("未匹配时", "field-label tight-label"), final)
-	if !readOnly {
-		v.pack(fallback, v.button("添加", "link icon-only icon-add", true, false, func() { u.editRoutingRule(nil) }))
-	}
-	v.pack(v.body, v.box("", true, 12, false, search, fallback))
+	v.pack(v.body, bar)
 	v.editorScroll = v.create("scroll", props{classes: "editor-scroll", expand: true})
 	v.pack(v.body, v.box("panel group list-frame", false, 0, true, v.editorScroll))
 	list := v.box("", false, 0, false)
@@ -294,27 +271,31 @@ func (v *nativeView) routingControlPage() {
 		}
 	}
 	start, end, pager := v.listRange("routing", len(matches))
-	shown := 0
-	for _, i := range matches[start:end] {
+	for offset, i := range matches[start:end] {
 		entry := entries[i]
-		i, entry := i, entry
 		r := entry.Rule
-		if query != "" && !strings.Contains(strings.ToLower(r.Type+" "+r.Value+" "+u.policyLabel(r.Action)), query) {
-			continue
-		}
-		shown++
 		class := "node-row"
 		if entry.Disabled {
 			class += " rule-disabled"
 		}
-		if shown > 1 {
+		if offset > 0 {
 			v.pack(list, v.create("separator", props{}))
+		}
+		row := v.box(class, true, 8, false, v.label(strconv.Itoa(i+1), "help"), v.box("", false, 5, true, v.dataLabel(r.Value, "node-name node-title wrap"), v.dataLabel(func() string {
+			if entry.Disabled {
+				return r.Type + " · " + v.translate("已停用")
+			}
+			return r.Type
+		}(), "help")), v.dataLabel(u.policyLabel(r.Action), "strategy"))
+		v.pack(list, row)
+		if readOnly {
+			continue
 		}
 		toggleText, toggleStyle := "停用", "link icon-only icon-check rule-state"
 		if entry.Disabled {
 			toggleText, toggleStyle = "启用", "link icon-only icon-close danger rule-state"
 		}
-		toggle := v.button(toggleText, toggleStyle, true, readOnly, func() {
+		toggle := v.button(toggleText, toggleStyle, true, false, func() {
 			text := r.Text()
 			if !entry.Disabled {
 				text = routing.DisabledPrefix + text
@@ -327,23 +308,16 @@ func (v *nativeView) routingControlPage() {
 			lines[r.Line-1], lines[other.Line-1] = lines[other.Line-1], lines[r.Line-1]
 			u.saveRoutingContent(strings.Join(lines, "\n"))
 		}
-		row := v.box(class, true, 8, false, v.label(strconv.Itoa(i+1), "help"), v.box("", false, 5, true, v.dataLabel(r.Value, "node-name node-title wrap"), v.dataLabel(func() string {
-			if entry.Disabled {
-				return r.Type + " · " + v.translate("已停用")
-			}
-			return r.Type
-		}(), "help")), v.dataLabel(u.policyLabel(r.Action), "strategy"), toggle,
-			v.button("编辑", "link icon-only icon-edit", true, readOnly, func() { u.editRoutingRule(&entry) }))
+		v.pack(row, toggle, v.button("编辑", "link icon-only icon-edit", true, false, func() { u.editRoutingRule(&entry) }))
 		remove := func() {
 			u.confirm = &deletion{kind: "file-rule", name: r.Value, run: func() { u.modifyRoutingLine(r.Line, "") }}
 			u.notify()
 		}
 		if v.mobile {
-			v.pack(row, v.ruleMenu(readOnly, i == 0, i == len(entries)-1, move, remove))
+			v.pack(row, v.ruleMenu(i == 0, i == len(entries)-1, move, remove))
 		} else {
-			v.pack(row, v.button("上移", "link icon-only icon-up", true, readOnly || i == 0, func() { move(-1) }), v.button("下移", "link icon-only icon-down", true, readOnly || i == len(entries)-1, func() { move(1) }), v.button("删除", "link icon-only icon-delete", true, readOnly, remove))
+			v.pack(row, v.button("上移", "link icon-only icon-up", true, i == 0, func() { move(-1) }), v.button("下移", "link icon-only icon-down", true, i == len(entries)-1, func() { move(1) }), v.button("删除", "link icon-only icon-delete", true, false, remove))
 		}
-		v.pack(list, row)
 	}
 	if len(entries) == 0 {
 		v.pack(list, v.label("暂无分流规则", "empty help"))
@@ -420,8 +394,8 @@ func (v *nativeView) policyChoice(current string, apply func(string)) *widget {
 }
 
 // ruleMenu collects a rule's reorder and delete actions on narrow screens.
-func (v *nativeView) ruleMenu(readOnly, first, last bool, move func(int), remove func()) *widget {
-	more := v.moreButton(func() []menuEntry {
+func (v *nativeView) ruleMenu(first, last bool, move func(int), remove func()) *widget {
+	return v.moreButton(func() []menuEntry {
 		var entries []menuEntry
 		if !first {
 			entries = append(entries, menuEntry{"上移", func() { move(-1) }})
@@ -431,8 +405,6 @@ func (v *nativeView) ruleMenu(readOnly, first, last bool, move func(int), remove
 		}
 		return append(entries, menuEntry{"删除", remove})
 	})
-	v.controls[len(v.controls)-1].disabled = readOnly
-	return more
 }
 
 func (v *nativeView) policySelect(current string, apply func(string)) *widget {

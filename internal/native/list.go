@@ -1,6 +1,7 @@
 package native
 
 import (
+	"fmt"
 	"strconv"
 
 	"github.com/zatxm/fego/v26/ui"
@@ -10,9 +11,55 @@ import (
 // at the right edge of their list.
 func (v *nativeView) pageBar(page, pages, total int, change func(int)) *widget {
 	bar := v.box("page-bar", false, 0, false)
-	bar.content.FillWidth().Append(ui.PaginationWithTotal(page+1, pages, total, func(next int) { change(next - 1) }).Justify(ui.End))
+	bar.content.FillWidth()
+	if v.mobile {
+		v.phonePagination(bar, page+1, pages, total, change)
+	} else {
+		bar.content.Append(ui.PaginationWithTotal(page+1, pages, total, func(next int) { change(next - 1) }).Justify(ui.End))
+	}
 	v.controls = append(v.controls, control{widget: bar})
 	return bar
+}
+
+func (v *nativeView) phonePagination(bar *widget, page, pages, total int, change func(int)) {
+	goTo := func(next int) {
+		if next >= 1 && next <= pages && next != page {
+			change(next - 1)
+		}
+	}
+	nav := ui.Row().FillWidth().Justify(ui.End).Gap(4)
+	arrow := func(symbol, label string, to int, disabled bool) *ui.Element {
+		return ui.Button(symbol, func() { goTo(to) }).Size(32, 34).Label(v.translate(label)).Disabled(disabled)
+	}
+	nav.Append(arrow("«", "第一页", 1, page == 1), arrow("‹", "上一页", page-1, page == 1))
+	first := min(max(1, page-1), max(1, pages-2))
+	for n := first; n <= min(pages, first+2); n++ {
+		caption := strconv.Itoa(n)
+		var button *ui.Element
+		label := "第%d页"
+		if n == page {
+			button = ui.PrimaryButton(caption, nil)
+			label = "当前第%d页"
+		} else {
+			button = ui.Button(caption, func() { goTo(n) })
+		}
+		button.Size(max(32, float32(len(caption))*8+10), 34).Label(fmt.Sprintf(v.translate(label), n))
+		nav.Append(button)
+	}
+	nav.Append(arrow("›", "下一页", page+1, page == pages), arrow("»", "最后一页", pages, page == pages))
+
+	current := strconv.Itoa(page)
+	jump := ui.TextInput(current).Size(max(44, float32(len(strconv.Itoa(pages)))*8+16), 34).Label(v.translate("页码"))
+	jump.OnSubmit(func() {
+		next, err := strconv.Atoi(jump.Text())
+		if err != nil || next < 1 || next > pages || next == page {
+			jump.SetText(current)
+			return
+		}
+		goTo(next)
+	})
+	counts := ui.Text(fmt.Sprintf(v.translate("/ %d · %d条"), pages, total)).Muted()
+	bar.content.Gap(6).Append(nav, ui.Row(jump, counts).FillWidth().Justify(ui.End).AlignItems(ui.Center).Gap(8))
 }
 
 func (v *nativeView) listRange(key string, total int) (int, int, *widget) {
