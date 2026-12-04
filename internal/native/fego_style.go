@@ -16,6 +16,8 @@ func lanboatTheme(appearance string) ui.Theme {
 }
 
 const panelRadius = 12
+const scrollCornerInset = 8
+const scrollbarGutter = 10
 
 // Phone screens use a smaller type scale; desktop sizes stay unchanged.
 const mobileBaseFont = 13
@@ -120,9 +122,14 @@ func (w *widget) style() {
 			padding, radius = 14, 8
 		}
 		e.Background(t.Surface).Border(t.Border).Radius(radius).Padding(padding)
+		if is("scroll-frame") {
+			e.Padding(scrollCornerInset, 1)
+		}
 		if is("node-editor") {
 			e.Padding(18, 6, 18, 18)
 		}
+	case is("scroll-gutter"):
+		e.Padding(0, scrollbarGutter, 0, 0)
 	case is("editor-content"):
 		e.Padding(0, 14, 0, 0)
 	case is("group-row"):

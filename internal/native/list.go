@@ -82,5 +82,5 @@ func (v *nativeView) listRange(key string, total int) (int, int, *widget) {
 func (v *nativeView) listViewport(list *widget) {
 	v.editorScroll = v.create("scroll", props{classes: "editor-scroll", expand: true})
 	v.pack(v.editorScroll, list)
-	v.pack(v.body, v.box("panel group list-frame", false, 0, true, v.editorScroll))
+	v.pack(v.body, v.box("panel group list-frame scroll-frame", false, 0, true, v.editorScroll))
 }

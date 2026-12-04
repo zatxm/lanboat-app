@@ -18,10 +18,10 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/xyproto/randomstring v1.0.5 h1:YtlWPoRdgMu3NZtP45drfy1GKoojuR7hmRcnhZqKjWU=
 github.com/xyproto/randomstring v1.0.5/go.mod h1:rgmS5DeNXLivK7YprL0pY+lTuhNQW3iGxZ18UQApw/E=
-github.com/zatxm/fego/v26 v26.1203.163803 h1:1n/88jm6bc9qhxgYX2t9Y65B6+PfhgZJWnv9dDu6nUI=
-github.com/zatxm/fego/v26 v26.1203.163803/go.mod h1:EngWoBo2Qvjb1v0cz/bwGtc8UMi8bmG0Uw+e3XFPw5A=
-github.com/zatxm/lanboat-allinone/v26 v26.1203.194016 h1:1YdbB8t5YCalmhzSmzZXAlOuxmiUl0ZWObNPMuJE5Pk=
-github.com/zatxm/lanboat-allinone/v26 v26.1203.194016/go.mod h1:/f7J3o21jMM0UPDkUgtpxfUhfkEfqLKlvZJMr5ASElI=
+github.com/zatxm/fego/v26 v26.1204.105821 h1:rPb1RZmsd3nmkLTrfs7r6MneAmOSLn+xJBfISPTWAIo=
+github.com/zatxm/fego/v26 v26.1204.105821/go.mod h1:EngWoBo2Qvjb1v0cz/bwGtc8UMi8bmG0Uw+e3XFPw5A=
+github.com/zatxm/lanboat-allinone/v26 v26.1204.141723 h1:hbC7l9XBKBrPbFXUlkyDZAKfVNCyYihGrLLSiCFpd8o=
+github.com/zatxm/lanboat-allinone/v26 v26.1204.141723/go.mod h1:/f7J3o21jMM0UPDkUgtpxfUhfkEfqLKlvZJMr5ASElI=
 github.com/zatxm/lumberjack/v26 v26.0.0 h1:h/sqm076bXqUpkiHcEc5x1QO1eOdNFUxgRC/8m8CTkU=
 github.com/zatxm/lumberjack/v26 v26.0.0/go.mod h1:mHVhUHAWGadHj/g1obAUvRvZpV+552l+GM9z3dq7eh8=
 go.uber.org/goleak v1.3.0 h1:2K3zAYmnTNqV73imy9J1T3WC+gmCePx2hEGkimedGto=

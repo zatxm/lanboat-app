@@ -513,7 +513,7 @@ func (v *nativeView) home() {
 		u.notify()
 	})
 	v.nodeContainer = v.box("", false, 18, false)
-	v.nodeScroll = v.create("scroll", props{expand: true})
+	v.nodeScroll = v.create("scroll", props{classes: "scroll-gutter", expand: true})
 	v.pack(v.nodeScroll, v.nodeContainer)
 	if v.mobile {
 		v.nodeViewport = v.box("", false, 0, true, v.nodeScroll)

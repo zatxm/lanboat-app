@@ -7,7 +7,7 @@ func (v *nativeView) dnsQueryPage() {
 	input := v.input("dnsHost", "example.com", false, false, false)
 	input.setExpand(true)
 	output := v.dataLabel(u.result, "wrap")
-	results := v.create("scroll", props{expand: true})
+	results := v.create("scroll", props{classes: "scroll-gutter", expand: true})
 	v.pack(results, v.box("panel", false, 12, false, v.label("查询结果", "field-label"), output))
 	results.setVisible(u.result != "")
 	results.update = func() {

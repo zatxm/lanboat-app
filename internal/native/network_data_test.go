@@ -164,8 +164,12 @@ func TestNativeWindowNetworkDataAndDNSQuery(t *testing.T) {
 		t.Fatal("missing DNS result card")
 	}
 	short := card.pointer.Bounds()
-	if viewport := results.pointer.Bounds(); short.Y != viewport.Y || short.H >= viewport.H/2 {
-		t.Fatal("short DNS result is not compact and top aligned", short, viewport)
+	bounds := results.pointer.Bounds()
+	if short.Y != bounds.Y || short.H >= bounds.H/2 {
+		t.Fatal("short DNS result is not compact and top aligned", short, bounds)
+	}
+	if bounds.X+bounds.W-(short.X+short.W) < scrollbarGutter {
+		t.Fatal("scrollbar overlaps the rounded DNS result card", short, bounds)
 	}
 
 	u.result = strings.Repeat("2001:db8::1\n", 80)

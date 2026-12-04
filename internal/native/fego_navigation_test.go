@@ -95,6 +95,10 @@ func TestFegoHomeUsesViewport(t *testing.T) {
 			v.tester.Width, v.tester.Height = size.width, size.height
 			v.tester.Send(fego.Event{Kind: fego.Resize})
 			scroll := v.nodeScroll.pointer.Bounds()
+			nodes := v.nodeContainer.pointer.Bounds()
+			if scroll.X+scroll.W-(nodes.X+nodes.W) < scrollbarGutter {
+				t.Fatal("scrollbar overlaps the rounded node groups", nodes, scroll)
+			}
 			search := v.inputs["search"].pointer.Bounds()
 			power := v.power.pointer.Bounds()
 			first := v.delayLabels["node-00"].pointer.Bounds()

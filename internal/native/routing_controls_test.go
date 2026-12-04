@@ -57,6 +57,20 @@ func TestNativeWindowRoutingControls(t *testing.T) {
 	if v.inputs["routingFinal"] != nil || v.editorScroll == nil || v.scroll.scrollPosition(-1) != 0 {
 		t.Fatal("default rule controls or list scroll")
 	}
+	track := v.editorScroll.pointer.Bounds()
+	frame := v.editorScroll.parent.pointer.Bounds()
+	if track.Y-frame.Y < 8 || frame.Y+frame.H-(track.Y+track.H) < 8 {
+		t.Fatal("scrollbar track reaches the rounded corners", track, frame)
+	}
+	trackX := track.X + track.W - 4
+	v.tester.Click(trackX, track.Y+track.H-2)
+	if v.editorScroll.scrollPosition(-1) <= 0 {
+		t.Fatal("clicking the bottom of the inset scrollbar did not scroll")
+	}
+	v.tester.Click(trackX, track.Y+2)
+	if v.editorScroll.scrollPosition(-1) != 0 {
+		t.Fatal("clicking the top of the inset scrollbar did not return to the first row")
+	}
 	entries, _ := routing.Entries(u.state.Config.Files[0].Content)
 	rows := 0
 	for _, w := range v.widgets {

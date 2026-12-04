@@ -51,7 +51,7 @@ func (v *nativeView) buildMobileNodes(entries []mobileNodeEntry) {
 		v.refreshMobileNodeRow(built)
 		return ui.Column(ui.Separator(), row.pointer).Gap(0)
 	})
-	v.nodeViewport.pointer.Children(v.mobileNodes.Height(0).MinHeight(0).Grow(1))
+	v.nodeViewport.pointer.Children(v.mobileNodes.Height(0).MinHeight(0).Grow(1).Padding(0, scrollbarGutter, 0, 0))
 }
 
 func (v *nativeView) pruneMobileNodeRows() {

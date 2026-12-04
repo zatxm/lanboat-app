@@ -8,8 +8,8 @@ require (
 	github.com/miekg/dns v1.1.73
 	github.com/sagernet/sing v0.9.6
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
-	github.com/zatxm/fego/v26 v26.1203.163803
-	github.com/zatxm/lanboat-allinone/v26 v26.1203.194016
+	github.com/zatxm/fego/v26 v26.1204.105821
+	github.com/zatxm/lanboat-allinone/v26 v26.1204.141723
 	github.com/zatxm/lumberjack/v26 v26.0.0
 	go.uber.org/zap v1.28.0
 	go.yaml.in/yaml/v3 v3.0.6

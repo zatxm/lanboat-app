@@ -259,8 +259,6 @@ func (v *nativeView) routingControlPage() {
 		v.pack(bar, v.box("", true, 6, false, v.label("未匹配时", "field-label tight-label"), final, add))
 	}
 	v.pack(v.body, bar)
-	v.editorScroll = v.create("scroll", props{classes: "editor-scroll", expand: true})
-	v.pack(v.body, v.box("panel group list-frame", false, 0, true, v.editorScroll))
 	list := v.box("", false, 0, false)
 	query := strings.ToLower(strings.TrimSpace(u.field("routingSearch").Text()))
 	matches := make([]int, 0, len(entries))
@@ -322,7 +320,7 @@ func (v *nativeView) routingControlPage() {
 	if len(entries) == 0 {
 		v.pack(list, v.label("暂无分流规则", "empty help"))
 	}
-	v.pack(v.editorScroll, list)
+	v.listViewport(list)
 	if pager != nil {
 		v.pack(v.body, pager)
 	}
