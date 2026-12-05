@@ -279,7 +279,7 @@ func (v *nativeView) routingControlPage() {
 		if offset > 0 {
 			v.pack(list, v.create("separator", props{}))
 		}
-		row := v.box(class, true, 8, false, v.label(strconv.Itoa(i+1), "help"), v.box("", false, 5, true, v.dataLabel(r.Value, "node-name node-title wrap"), v.dataLabel(func() string {
+		row := v.box(class, true, 8, false, v.label(strconv.Itoa(i+1), "help inline-text"), v.box("", false, 5, true, v.dataLabel(r.Value, "node-name node-title wrap"), v.dataLabel(func() string {
 			if entry.Disabled {
 				return r.Type + " · " + v.translate("已停用")
 			}

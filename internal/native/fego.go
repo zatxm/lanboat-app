@@ -504,7 +504,7 @@ func (w *widget) localize() {
 			if w.buttonValue != nil {
 				title, value, _ := strings.Cut(w.text, "\t")
 				w.buttonCaption.SetText(w.view.translate(title))
-				w.buttonValue.SetText(w.view.translate(value))
+				setInlineText(w.buttonValue, w.view.translate(value))
 				w.buttonValue.Hidden(value == "")
 			} else if w.buttonCaption != nil {
 				w.buttonCaption.SetText(label)
@@ -527,7 +527,11 @@ func (w *widget) localize() {
 	if w.loading {
 		label = "… " + label
 	}
-	w.pointer.SetText(label)
+	if hasClass(w.classes, "inline-text") {
+		setInlineText(w.pointer, label)
+	} else {
+		w.pointer.SetText(label)
+	}
 }
 
 func (w *widget) setText(s string) {

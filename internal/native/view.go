@@ -581,7 +581,7 @@ func (v *nativeView) renderNodes() {
 		auto.setTooltip("已开启自动选择")
 		auto.update = func() { auto.setVisible(u.state.Config.Settings.AutoSelectEnabled(g.ID)) }
 		auto.update()
-		header := v.box("group-row", true, 8, false, groupButton, v.label(fmt.Sprintf("%d 个", count), "help"), auto)
+		header := v.box("group-row", true, 8, false, groupButton, v.label(fmt.Sprintf("%d 个", count), "help inline-text"), auto)
 		if g.ID != "" {
 			v.pack(header, v.button("更新订阅", "link icon-only icon-refresh", true, false, func() {
 				u.submit(func() error { _, err := u.backend.RefreshSubscription(g.ID); return err }, func() { u.notice = "订阅已更新" })
@@ -636,7 +636,7 @@ func (v *nativeView) renderNodes() {
 
 func (v *nativeView) homeNodeRow(n profile.Node, last, local bool) (row, delay *widget) {
 	u := v.ui
-	delay = v.label("", "help")
+	delay = v.label("", "help inline-text")
 	name, _ := profile.SplitNodeFlag(n.Name)
 	offline := v.icon("unreachable")
 	offline.setTooltip("节点连通性测试失败")
@@ -743,7 +743,7 @@ func (v *nativeView) rules() {
 			u.confirm = &deletion{kind: "custom-rule", name: r.Value, run: func() { rules := slices.Clone(u.state.Config.Rules); save(append(rules[:i], rules[i+1:]...)) }}
 			u.notify()
 		}
-		row := v.box("node-row", true, 8, false, v.label(strconv.Itoa(i+1), "help"), v.box("", false, 5, true, v.dataLabel(r.Value, "node-name node-title wrap"), v.label(typeLabel, "help")), v.dataLabel(u.policyLabel(r.Action), "strategy"),
+		row := v.box("node-row", true, 8, false, v.label(strconv.Itoa(i+1), "help inline-text"), v.box("", false, 5, true, v.dataLabel(r.Value, "node-name node-title wrap"), v.label(typeLabel, "help")), v.dataLabel(u.policyLabel(r.Action), "strategy"),
 			v.button(toggle, toggleStyle, true, false, func() { rules := slices.Clone(u.state.Config.Rules); rules[i].Disabled = !r.Disabled; save(rules) }),
 			v.button("编辑", "link icon-only icon-edit", true, false, func() { u.editCustomRule(r) }))
 		if v.mobile {

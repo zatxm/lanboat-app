@@ -5,7 +5,45 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/zatxm/fego/v26"
+	"github.com/zatxm/fego/v26/ui"
 )
+
+func TestInlineValuesAtDisplayScale(t *testing.T) {
+	v := &nativeView{ui: testUI(t), widgets: map[int]*widget{}}
+	proxy := v.boundSetting("代理", func() string { return "127.0.0.1:65535" }, false, func() {})
+	about := v.settingsRow("关于", "26.1205.123456", false, func() {})
+	proxy.pointer.Children()
+	about.pointer.Children()
+	values := map[string]*ui.Element{
+		"proxy address":        proxy.buttonValue,
+		"settings version":     about.buttonValue,
+		"about version":        v.dataLabel("26.1205.123456", "node-name inline-text").pointer,
+		"application log time": v.dataLabel("2026-12-05 17:23:45.678", "help inline-text").pointer,
+		"node count":           v.label("173 个", "help inline-text").pointer,
+		"node delay":           v.label("14998ms", "help inline-text").pointer,
+		"rule number":          v.label("19876", "help inline-text").pointer,
+		"page total":           phonePageTotal("/ 2000 · 79999条"),
+	}
+	for name, label := range values {
+		t.Run(name, func(t *testing.T) {
+			// The reference image widens only the clip, leaving the text in place.
+			tester := ui.NewTester(ui.Row(label), 480, 64)
+			defer tester.Close()
+			for _, scale := range []float32{1, 1.25, 1.5, 1.75, 2, 2.25, 2.5} {
+				label.Width(0)
+				tester.Scale = scale
+				tester.Send(fego.Event{Kind: fego.Resize})
+				actual := tester.Snapshot()
+				label.Width(224)
+				if !bytes.Equal(actual.Pix, tester.Snapshot().Pix) {
+					t.Errorf("text is clipped at display scale %g", scale)
+				}
+			}
+		})
+	}
+}
 
 func TestNativeWindowSettingsSummaryAndTextScroll(t *testing.T) {
 	u := testUI(t)

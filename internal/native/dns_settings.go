@@ -295,7 +295,7 @@ func (v *nativeView) dnsFields(box *widget) {
 		switchField("DNS跟随域名分流", "followRules"),
 		v.label("根据路由中的域名及规则集自动选择直连或代理DNS。", "help wrap"),
 		selectField("地址策略", "strategy", []option{{"", "自动（推荐）"}, {"prefer_ipv4", "优先IPv4"}, {"prefer_ipv6", "优先IPv6"}, {"ipv4_only", "仅IPv4"}, {"ipv6_only", "仅IPv6"}}, false),
-		fieldRow("查询超时", textField("timeout", "5"), v.label("秒，1–30", "help")))
+		fieldRow("查询超时", textField("timeout", "5"), v.label("秒，1–30", "help inline-text")))
 	layer("解析路由", "指定解析器及DNS请求出口。", route...)
 	grace := []option{{"300", "5分钟"}, {"1800", "30分钟（推荐）"}, {"3600", "1小时"}, {"86400", "1天"}}
 	currentGrace := u.field("dns.staleTTL").Text()
@@ -304,7 +304,7 @@ func (v *nativeView) dnsFields(box *widget) {
 	}
 	layer("缓存与虚拟地址", "缓存解析结果；FakeIP用于TUN的A/AAAA查询。",
 		switchField("DNS缓存", "cache"),
-		fieldRow("缓存容量", textField("capacity", "4096"), v.label("1024–65536", "help")),
+		fieldRow("缓存容量", textField("capacity", "4096"), v.label("1024–65536", "help inline-text")),
 		switchField("持久化DNS缓存", "persist"),
 		switchField("乐观缓存", "optimistic"),
 		selectField("过期容忍", "staleTTL", grace, false),

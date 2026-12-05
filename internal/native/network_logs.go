@@ -207,7 +207,7 @@ func (v *nativeView) refreshAppLogs() {
 			v.pack(v.logContainer, v.create("separator", props{}))
 		}
 		level := v.dataLabel(strings.ToUpper(e.Level), "log-level level-"+e.Level)
-		head := v.box("", true, 10, false, level, v.dataLabel(logTime(e.Time), "help"))
+		head := v.box("", true, 10, false, level, v.dataLabel(logTime(e.Time), "help inline-text"))
 		v.pack(v.logContainer, v.box("node-row", false, 6, false, head, v.dataLabel(e.Message, "log-message wrap")))
 	}
 	if len(logs) == 0 {

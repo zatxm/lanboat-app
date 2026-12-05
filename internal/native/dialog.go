@@ -201,7 +201,7 @@ func (v *nativeView) syncPopup() {
 				}
 				row("名称", v.dataLabel(appmeta.Name, "node-name wrap"))
 				v.updateCheck = v.button("检查更新", "link icon-only compact-icon icon-refresh", false, false, func() { u.checkForUpdate(p) })
-				row("版本号", v.dataLabel(appmeta.Version, "node-name"), v.updateCheck, v.spacer())
+				row("版本号", v.dataLabel(appmeta.Version, "node-name inline-text"), v.updateCheck, v.spacer())
 				row("Golang版本", v.dataLabel(runtime.Version(), "node-name wrap"))
 				row(toolkitName+"版本", v.dataLabel(toolkitVersion(), "node-name wrap"))
 				if showAboutMemory {

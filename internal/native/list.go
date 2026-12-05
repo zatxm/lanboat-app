@@ -58,9 +58,11 @@ func (v *nativeView) phonePagination(bar *widget, page, pages, total int, change
 		}
 		goTo(next)
 	})
-	counts := ui.Text(fmt.Sprintf(v.translate("/ %d · %d条"), pages, total)).Muted()
+	counts := phonePageTotal(fmt.Sprintf(v.translate("/ %d · %d条"), pages, total))
 	bar.content.Gap(6).Append(nav, ui.Row(jump, counts).FillWidth().Justify(ui.End).AlignItems(ui.Center).Gap(8))
 }
+
+func phonePageTotal(text string) *ui.Element { return setInlineText(ui.Text(""), text).Muted() }
 
 func (v *nativeView) listRange(key string, total int) (int, int, *widget) {
 	u := v.ui

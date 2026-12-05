@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/zatxm/fego/v26/ui"
 )
@@ -18,6 +19,11 @@ func lanboatTheme(appearance string) ui.Theme {
 const panelRadius = 12
 const scrollCornerInset = 8
 const scrollbarGutter = 10
+
+func setInlineText(e *ui.Element, text string) *ui.Element {
+	// Fego's logical-width measurement can be narrower than the hinted glyphs.
+	return e.Padding(0, float32(utf8.RuneCountInString(text)+2), 0, 0).SetText(text)
+}
 
 // Phone screens use a smaller type scale; desktop sizes stay unchanged.
 const mobileBaseFont = 13

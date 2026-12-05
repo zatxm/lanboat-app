@@ -4,6 +4,7 @@ import "github.com/zatxm/fego/v26/ui"
 
 func (v *nativeView) settingText(value func() string) *widget {
 	w := v.dataLabel(value(), "node-name wrap")
+	w.setExpand(true)
 	w.update = func() { w.setText(value()) }
 	return w
 }
